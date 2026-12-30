@@ -71,6 +71,9 @@ public final class DebloatPanel {
         // ------------------------------------------------------------------ bulk actions
         p.addHeader(c.getString(R.string.db_all_at_once));
 
+        final Panel.Row pick = p.addRow(c.getString(R.string.db_pick), "", null).opens();
+        p.addNote(c.getString(R.string.db_pick_note));
+
         final Panel.Row bulkOff = p.addRow(c.getString(R.string.db_bulk_safe), "", null);
         p.addNote(c.getString(R.string.db_bulk_safe_note));
 
@@ -95,6 +98,10 @@ public final class DebloatPanel {
                 undo.cell.setEnabled(live && mine > 0);
             }
         };
+
+        pick.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { host.showPanel(DebloatPicker.build(c, host, refreshAll)); }
+        });
 
         bulkOff.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { runBulk(c, false, result, refreshAll); }

@@ -20,6 +20,8 @@ import android.os.StatFs;
 import android.provider.Settings;
 import android.view.View;
 
+import java.io.BufferedReader;
+import java.io.FileReader;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -41,10 +43,17 @@ public final class HealthPanel {
     private static final String SAVER_BASIC = "com.android.dreams.basic/.Colors";
     /** Amazon's screensaver, the TV's default: its picture collection, or the user's own album. */
     private static final String SAVER_PKG = "com.amazon.ftv.screensaver";
+    /**
+     * Fire TV's Ambient Experience, "1" while on. Fire OS then runs its own idle screen
+     * (com.amazon.tv.ftvambient) whatever SAVER_KEY says. Unset where the TV has no such thing.
+     */
+    private static final String AMBIENT_KEY = "ambient_experience_enabled";
 
     private static final int OK = 0xFFA7D28F;
     private static final int WARN = 0xFFE8C468;
     private static final int BAD = 0xFFE89A8A;
+    /** Neither good nor a fault: a plain fact, or something left to the user. */
+    private static final int PLAIN = 0xFFC9D4E0;
 
     private HealthPanel() { }
 
@@ -117,13 +126,16 @@ public final class HealthPanel {
         checks.add(Check.secure("usage_metrics_marketing_enabled", "0", R.string.health_c_marketing));
         checks.add(Check.secure("pact_usage_collection_enabled", "0", R.string.health_c_pact));
         checks.add(Check.secure("limit_ad_tracking", "1", R.string.health_c_limit_platform));
-        checks.add(Check.secure("non_amz_limit_ad_tracking", "1", R.string.health_c_limit_3p));
+        // Nothing on a Fire OS 8 stick was found to act on this one; apps read the key above.
+        checks.add(Check.secure("non_amz_limit_ad_tracking", "1", R.string.health_c_limit_3p)
+                .unused(R.string.health_c_limit_3p_help));
 
         for (int i = 0; i < checks.size(); i++) {
             if (i == 3) p.addHeader(c.getString(R.string.health_ads_privacy));
             final Check ck = checks.get(i);
             final Panel.Row row = p.addRow(c.getString(ck.label), "", null);
             settingRows.add(row);
+            if (ck.unusedNote != 0) row.setHelp(c.getString(ck.unusedNote));
             paint(c, ck, row);
             row.cell.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -171,12 +183,31 @@ public final class HealthPanel {
         // user's own Amazon Photos album, so it is not part of "Apply all". Before 1.8.1 the
         // row set the basic colours and then offered no way back.
         p.addHeader(c.getString(R.string.health_saver_hdr));
+        // Amazon's product name, left as it is like Alexa. Absent where the TV has no such thing.
+        final Panel.Row ambient = readSecure(c, AMBIENT_KEY) == null ? null
+                : p.addRow("Ambient Experience", "", null);
         final Panel.Row saver = p.addRow(c.getString(R.string.health_saver_row), "", null);
         paintSaver(c, saver);
+        if (ambient != null) {
+            paintAmbient(c, ambient);
+            ambient.setHelp(c.getString(R.string.health_ambient_help));
+            ambient.cell.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (!canApply(c)) return;
+                    final String next = ambientOn(c) ? "0" : "1";
+                    ambient.setValue(c.getString(R.string.setup_log_working));
+                    writeSecure(c, AMBIENT_KEY, next, new Runnable() {
+                        public void run() { paintAmbient(c, ambient); paintSaver(c, saver); }
+                    });
+                }
+            });
+        }
         saver.setHelp(c.getString(R.string.health_saver_help));
         saver.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                if (!canApply(c)) return;
+                // With Ambient Experience on the choice has no effect, and Fire OS writes the
+                // same setting itself.
+                if (!canApply(c) || ambientOn(c)) return;
                 // Unset puts the TV back on its default screensaver.
                 final String next = SAVER_BASIC.equals(readSecure(c, SAVER_KEY)) ? null : SAVER_BASIC;
                 saver.setValue(c.getString(R.string.setup_log_working));
@@ -190,9 +221,10 @@ public final class HealthPanel {
         p.addHeader(c.getString(R.string.health_packages));
 
         // Every package still on falls into one reason, so the user can tell "done" from
-        // "not done yet". Only the last one is work left.
+        // "not done yet". Only the ads and telemetry still on are work left; the extras are
+        // neither, so they are counted apart and never flagged.
         java.util.Set<String> refused = Prefs.refusedByFireOs(c);
-        int off = 0, fireOs = 0, locked = 0, choice = 0, stillOn = 0;
+        int off = 0, fireOs = 0, locked = 0, choice = 0, stillOn = 0, extras = 0;
         for (int i = 0; i < Debloat.CATALOGUE.length; i++) {
             Debloat.Entry e = Debloat.CATALOGUE[i];
             int st = Debloat.stateOf(c, e.pkg);
@@ -201,14 +233,16 @@ public final class HealthPanel {
             else if (refused.contains(e.pkg)) fireOs++;
             else if (Debloat.isProtected(c, e.pkg)) locked++;
             else if (e.caution) choice++;
-            else stillOn++;
+            else if (e.group == Debloat.GROUP_ADS || e.group == Debloat.GROUP_TELEMETRY) stillOn++;
+            else extras++;
         }
         p.addRow(c.getString(R.string.health_p_off), String.valueOf(off), null).setValueColor(OK);
         Panel.Row left = p.addRow(c.getString(R.string.health_p_left), String.valueOf(stillOn), null);
         left.setValueColor(stillOn == 0 ? OK : WARN);
-        p.addRow(c.getString(R.string.health_p_fireos), String.valueOf(fireOs), null);
-        p.addRow(c.getString(R.string.health_p_locked), String.valueOf(locked), null);
-        p.addRow(c.getString(R.string.health_p_choice), String.valueOf(choice), null);
+        p.addRow(c.getString(R.string.health_p_fireos), String.valueOf(fireOs), null).setValueColor(PLAIN);
+        p.addRow(c.getString(R.string.health_p_locked), String.valueOf(locked), null).setValueColor(PLAIN);
+        p.addRow(c.getString(R.string.health_p_extras), String.valueOf(extras), null).setValueColor(PLAIN);
+        p.addRow(c.getString(R.string.health_p_choice), String.valueOf(choice), null).setValueColor(PLAIN);
 
         p.addRow(c.getString(R.string.health_open_debloat), "", new Runnable() {
             public void run() { host.showPanel(DebloatPanel.build(c, host)); }
@@ -221,14 +255,25 @@ public final class HealthPanel {
         p.addSectionHelp((stillOn == 0
                 ? c.getString(R.string.health_p_all_off)
                 : c.getResources().getQuantityString(R.plurals.health_p_some_left, stillOn, stillOn))
+                + (extras == 0 ? "" : "\n\n"
+                        + c.getResources().getQuantityString(R.plurals.health_p_extras_left, extras, extras))
                 + "\n\n" + c.getString(R.string.health_p_protected_note));
 
         // ---------------------------------------------------------- resources
         p.addHeader(c.getString(R.string.health_resources));
         long[] mem = memory(c);
-        p.addRow(c.getString(R.string.health_mem), c.getString(R.string.health_x_of_y, mb(mem[0]), mb(mem[1])), null);
+        p.addRow(c.getString(R.string.health_mem), c.getString(R.string.health_x_of_y, mb(mem[0]), mb(mem[1])), null)
+                .setHelp(c.getString(R.string.health_mem_help)).setValueColor(PLAIN);
+        // Free memory alone looks healthy on a TV that is living off a full swap.
+        long[] swap = swap();
+        if (swap[1] > 0) {
+            p.addRow(c.getString(R.string.health_swap), c.getString(R.string.health_x_of_y,
+                    swap[0] == 0 ? "0 MB" : mb(swap[0]), mb(swap[1])), null)
+                    .setHelp(c.getString(R.string.health_mem_help)).setValueColor(PLAIN);
+        }
         long[] disk = storage();
-        p.addRow(c.getString(R.string.health_storage), c.getString(R.string.health_x_of_y, mb(disk[0]), mb(disk[1])), null);
+        p.addRow(c.getString(R.string.health_storage), c.getString(R.string.health_x_of_y, mb(disk[0]), mb(disk[1])), null)
+                .setValueColor(PLAIN);
 
         int disabledTotal = -1;
         try {
@@ -277,8 +322,9 @@ public final class HealthPanel {
 
     private static void paint(Context c, Check ck, Panel.Row row) {
         String cur = ck.read(c);
-        row.setValue(describe(c, ck, cur));
-        row.setValueColor(ck.isGood(cur) ? OK : WARN);
+        boolean fact = ck.unusedNote != 0 && !ck.isGood(cur);
+        row.setValue(fact ? ck.abbreviate(c, cur) : describe(c, ck, cur));
+        row.setValueColor(ck.isGood(cur) ? OK : fact ? PLAIN : WARN);
     }
 
     private static String describe(Context c, Check ck, String cur) {
@@ -296,16 +342,28 @@ public final class HealthPanel {
         catch (Throwable t) { return null; }
     }
 
-    /** What the TV uses now. Both choices are fine; only a default whose package is off is flagged. */
+    private static boolean ambientOn(Context c) {
+        return "1".equals(readSecure(c, AMBIENT_KEY));
+    }
+
+    private static void paintAmbient(Context c, Panel.Row row) {
+        row.setValue(c.getString(ambientOn(c) ? R.string.v_on : R.string.v_off));
+        row.setValueColor(PLAIN);
+    }
+
+    /** What the TV shows when idle. Every answer is a choice, so none is flagged as a fault. */
     private static void paintSaver(Context c, Panel.Row row) {
         String cur = readSecure(c, SAVER_KEY);
-        if (SAVER_BASIC.equals(cur)) {
+        if (ambientOn(c)) {
+            row.setValue(c.getString(R.string.health_saver_ambient));
+            row.setValueColor(PLAIN);
+        } else if (SAVER_BASIC.equals(cur)) {
             row.setValue(c.getString(R.string.health_saver_basic));
             row.setValueColor(OK);
         } else if (cur == null || cur.isEmpty() || cur.contains(SAVER_PKG)) {
             boolean off = Debloat.stateOf(c, SAVER_PKG) == Debloat.DISABLED;
             row.setValue(c.getString(off ? R.string.health_saver_default_off : R.string.health_saver_default));
-            row.setValueColor(off ? WARN : OK);
+            row.setValueColor(off ? PLAIN : OK);
         } else {
             // Another screensaver the user picked: named by its package, left alone until pressed.
             int slash = cur.indexOf('/');
@@ -347,6 +405,24 @@ public final class HealthPanel {
         } catch (Throwable t) { return new long[]{0, 0}; }
     }
 
+    /** Free and total swap in bytes; zeroes if the TV has none or will not say. */
+    private static long[] swap() {
+        long[] out = {0, 0};
+        BufferedReader r = null;
+        try {
+            r = new BufferedReader(new FileReader("/proc/meminfo"));
+            for (String s = r.readLine(); s != null; s = r.readLine()) {
+                int i = s.startsWith("SwapFree:") ? 0 : s.startsWith("SwapTotal:") ? 1 : -1;
+                if (i >= 0) out[i] = Long.parseLong(s.replaceAll("[^0-9]", "")) * 1024L;
+            }
+            return out;
+        } catch (Throwable t) {
+            return new long[]{0, 0};
+        } finally {
+            if (r != null) try { r.close(); } catch (Throwable ignored) { }
+        }
+    }
+
     private static long[] storage() {
         try {
             StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
@@ -368,12 +444,16 @@ public final class HealthPanel {
         final boolean global;
         final String key, want;
         final int label;
+        /** Explains a setting Fire OS stores but nothing acts on, so it is not a fault; else 0. */
+        int unusedNote;
 
         private Check(boolean g, String k, String w, int l) {
             global = g; key = k; want = w; label = l;
         }
         static Check global(String k, String w, int l) { return new Check(true, k, w, l); }
         static Check secure(String k, String w, int l) { return new Check(false, k, w, l); }
+
+        Check unused(int note) { unusedNote = note; return this; }
 
         String read(Context c) {
             try {

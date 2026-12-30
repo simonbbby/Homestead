@@ -64,6 +64,8 @@
   <string name="opt_design_dock">Dock</string>
   <string name="opt_dock_tiles">Tuiles dans le dock</string>
   <string name="opt_dock_tiles_help">Le nombre de tuiles du dock, de 1 à 8. Moins il y en a, plus elles sont grandes.</string>
+  <string name="opt_dock_only">Dock seul</string>
+  <string name="opt_dock_only_help">Ne laisse que le dock sur l\'écran d\'accueil. Réglages, en haut à droite, ouvre alors les autres rangées : Entrées et système, avec les réglages de Homestead, et Applications non-TV. S\'il y a plus d\'applications que de tuiles, le dock défile sur les côtés.</string>
 
   <!-- Réglages -->
   <string name="set_title">Réglages</string>
@@ -302,11 +304,14 @@
   <string name="health_c_pact">Collecte d\'usage PACT</string>
   <string name="health_c_limit_platform">Limiter le suivi publicitaire (système)</string>
   <string name="health_c_limit_3p">Limiter le suivi publicitaire (tiers)</string>
+  <string name="health_c_limit_3p_help">Fire OS conserve ce réglage, mais rien ne l\'utilise sur la TV où cela a été vérifié : les applis se fient à « Limiter le suivi publicitaire (système) ». L\'activer est sans risque, mais n\'attendez pas de différence.</string>
   <string name="health_saver_hdr">Économiseur d\'écran</string>
-  <string name="health_saver_row">Utilisé</string>
+  <string name="health_saver_row">Économiseur d\'écran</string>
   <string name="health_saver_basic">couleurs de base</string>
   <string name="health_saver_default">défaut de la TV (Amazon)</string>
-  <string name="health_saver_default_off">défaut (paquet désactivé)</string>
+  <string name="health_saver_default_off">aucun (celui d\'Amazon est désactivé)</string>
+  <string name="health_saver_ambient">Ambient Experience à la place</string>
+  <string name="health_ambient_help">L\'écran de veille propre à Amazon, avec des œuvres, des photos et la météo. Tant qu\'il est activé, Fire OS l\'affiche à la place de l\'économiseur ci-dessous. Désactivé, la TV passe en veille quand elle est inactive. C\'est le même réglage que Paramètres > Affichage et sons > Ambient Experience.</string>
   <string name="health_saver_help">Des couleurs de base, ou le défaut de la TV : l\'économiseur d\'Amazon, qui montre sa collection d\'images avec des images sponsorisées, ou votre propre album Amazon Photos si vous en avez créé un. Appuyez pour passer de l\'un à l\'autre. Ne fait pas partie de « Tout appliquer ci-dessus ». Le défaut demande que le paquet Économiseur d\'écran Amazon soit activé dans le Nettoyage.</string>
   <string name="health_ads_privacy">Publicité et confidentialité</string>
   <string name="health_apply_all">Tout appliquer ci-dessus</string>
@@ -314,21 +319,28 @@
   <string name="health_needs_setup">il faut l\'installation</string>
   <string name="health_ro_note">Ces lignes sont en lecture seule pour l\'instant. Une seule autorisation les rend toutes modifiables depuis la télécommande, définitivement : voir « Commandes pour un ordinateur » ci-dessous.</string>
   <string name="health_adb_note">Appliqué par le lien ADB. L\'installation accorde aussi WRITE_SECURE_SETTINGS à cette appli ; ensuite, ces lignes fonctionnent même lien coupé.</string>
-  <string name="health_packages">Paquets de publicité et de télémétrie</string>
+  <string name="health_packages">Paquets de la liste du Nettoyage</string>
   <string name="health_p_off">Désactivés</string>
-  <string name="health_p_left">Restant à désactiver</string>
+  <string name="health_p_left">Publicité et télémétrie à désactiver</string>
+  <string name="health_p_extras">Extras facultatifs encore actifs</string>
   <string name="health_p_fireos">Protégés par Fire OS</string>
   <string name="health_p_locked">Gardés actifs par sécurité</string>
-  <string name="health_p_choice">Laissés actifs par choix (marqués prudence)</string>
+  <string name="health_p_choice">Laissés actifs (marqués prudence)</string>
   <string name="health_open_debloat">Ouvrir le Nettoyage</string>
-  <string name="health_p_all_off">Tout ce que Fire OS laisse une appli désactiver dans la liste est désactivé.</string>
+  <string name="health_p_all_off">Tous les paquets de publicité et de télémétrie que Fire OS laisse une appli désactiver sont désactivés.</string>
   <plurals name="health_p_some_left">
-    <item quantity="one">%1$d paquet de la liste peut encore être désactivé. Le Nettoyage peut le désactiver, et le remettre de la même façon. Les paquets que Fire OS refuse sont comptés comme protégés une fois que le Nettoyage les a essayés.</item>
-    <item quantity="other">%1$d paquets de la liste peuvent encore être désactivés. Le Nettoyage peut les désactiver un par un ou tous d\'un coup, et les remettre de la même façon. Les paquets que Fire OS refuse sont comptés comme protégés une fois que le Nettoyage les a essayés.</item>
+    <item quantity="one">%1$d paquet de publicité ou de télémétrie peut encore être désactivé. Le Nettoyage peut le désactiver, et le remettre de la même façon. Les paquets que Fire OS refuse sont comptés comme protégés une fois que le Nettoyage les a essayés.</item>
+    <item quantity="other">%1$d paquets de publicité et de télémétrie peuvent encore être désactivés. Le Nettoyage peut les désactiver un par un ou tous d\'un coup, et les remettre de la même façon. Les paquets que Fire OS refuse sont comptés comme protégés une fois que le Nettoyage les a essayés.</item>
   </plurals>
-  <string name="health_p_protected_note">Quelques paquets de télémétrie sont protégés par Fire OS et ne peuvent être désactivés par aucune appli, même avec les réglages de confidentialité ci-dessus désactivés.</string>
+  <plurals name="health_p_extras_left">
+    <item quantity="one">%1$d extra facultatif est encore actif. Ce n\'est ni de la publicité ni de la télémétrie : ne le désactivez dans le Nettoyage que si vous ne l\'utilisez pas.</item>
+    <item quantity="other">%1$d extras facultatifs, comme les tutoriels, sont encore actifs. Ce n\'est ni de la publicité ni de la télémétrie : ne les désactivez dans le Nettoyage que si vous ne les utilisez pas.</item>
+  </plurals>
+  <string name="health_p_protected_note">Quelques paquets de publicité et de télémétrie sont protégés par Fire OS et ne peuvent être désactivés par aucune appli, même avec les réglages de confidentialité ci-dessus désactivés.</string>
   <string name="health_resources">Ressources</string>
   <string name="health_mem">Mémoire libre</string>
+  <string name="health_swap">Mémoire d\'échange libre</string>
+  <string name="health_mem_help">Mesuré à l\'ouverture de cette page. La mémoire libre comprend celle qu\'Android peut libérer aussitôt pour une autre appli. La mémoire d\'échange garde, compressée, celle des applis en arrière-plan : quand elle est presque pleine, les applis se rechargent plus souvent quand vous passez de l\'une à l\'autre.</string>
   <string name="health_storage">Stockage libre</string>
   <string name="health_x_of_y">%1$s sur %2$s</string>
   <string name="health_disabled_total">Paquets désactivés sur cette TV</string>
@@ -349,6 +361,23 @@
   <string name="db_bulk_caution_note">Alexa et les Extras marqués prudence : recherche vocale, diffusion, domotique, etc. Chacun retire une fonction : lisez les lignes ci-dessous avant de l\'utiliser.</string>
   <string name="db_undo">Annuler tout ce que cette appli a désactivé</string>
   <string name="db_undo_note">Réactive exactement les paquets que cette appli a désactivés, et rien d\'autre.</string>
+  <string name="db_pick">Choisir dans une liste</string>
+  <string name="db_pick_sub">Une coche signifie désactivé. Rien ne change tant que vous n\'avez pas choisi Appliquer.</string>
+  <string name="db_pick_note">Cochez des groupes entiers ou des éléments un par un, puis appliquez le tout. Décochez un élément désactivé pour le réactiver.</string>
+  <string name="db_pick_none">Aucun changement à appliquer</string>
+  <string name="db_pick_all">Tout le groupe</string>
+  <string name="db_pick_all_help">Coche tous les éléments de ce groupe, ou les décoche s\'ils sont déjà tous cochés. Ce que Fire OS a déjà refusé de désactiver est laissé de côté ; vous pouvez toujours le cocher sur sa propre ligne.</string>
+  <string name="db_pick_count">%1$d sur %2$d cochés</string>
+  <string name="db_pick_will_off">sera désactivé</string>
+  <string name="db_pick_will_on">sera réactivé</string>
+  <string name="db_pick_refused">activé - refusé par Fire OS</string>
+  <string name="db_pick_done">%1$d sur %2$d modifiés</string>
+  <string name="db_pick_features">Fonctions que vous utilisez peut-être</string>
+  <string name="db_pick_left_out">Non affichés : les paquets absents de cette TV et le lanceur d\'Amazon, qui a sa propre ligne sur la page Nettoyage.</string>
+  <plurals name="db_pick_apply">
+    <item quantity="one">Appliquer %1$d changement</item>
+    <item quantity="other">Appliquer %1$d changements</item>
+  </plurals>
   <string name="db_link_open_setup">Lien ADB : voir Installation</string>
   <string name="db_nothing_undo">aucun</string>
   <string name="db_n_restore">%1$d à restaurer</string>
@@ -501,6 +530,12 @@
   <string name="bg_daily">Fond d\'écran quotidien en ligne</string>
   <string name="bg_bing">Image du jour Bing</string>
   <string name="bg_bing_help">Affiche l\'image du jour de Bing. Homestead en cherche une nouvelle à son ouverture, en HTTPS, et garde la dernière si la TV est hors ligne. Votre photo n\'est pas modifiée.</string>
+  <string name="bg_gphotos">Album Google Photos</string>
+  <string name="bg_gphotos_help">Affiche les photos d\'un album partagé par lien, une autre chaque minute tant que l\'écran d\'accueil est ouvert, avec leur date de prise de vue. Homestead lit la page de l\'album chez Google, en HTTPS, et garde les 40 dernières photos si la TV est hors ligne.</string>
+  <string name="gp_link">Lien de l\'album</string>
+  <string name="gp_link_help">Dans Google Photos, ouvrez l\'album, choisissez Partager puis Créer un lien, et saisissez ce lien ici. Toute personne qui a le lien peut voir l\'album. Pour plusieurs albums, séparez les liens par une espace.</string>
+  <string name="gp_save">Enregistrer le lien</string>
+  <string name="gp_failed">album illisible</string>
   <string name="bg_bing_loading">téléchargement…</string>
   <string name="bg_bing_failed">non téléchargée</string>
   <string name="bg_bing_market">Région Bing</string>

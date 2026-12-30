@@ -145,15 +145,9 @@ final class WeatherService {
         version++;
     }
 
-    /** Fahrenheit where the TV's region uses it, Celsius everywhere else. */
+    /** Always Celsius: this build is for a TV set to a US region whose owner uses metric. */
     static String tempLabel(double tempC) {
-        // The TV's region, not Homestead's own language setting, decides the unit.
-        String cc = android.content.res.Resources.getSystem().getConfiguration().locale.getCountry();
-        boolean f = "US".equals(cc) || "BS".equals(cc) || "BZ".equals(cc) || "KY".equals(cc)
-                || "LR".equals(cc) || "PW".equals(cc) || "FM".equals(cc) || "MH".equals(cc)
-                || "PR".equals(cc) || "GU".equals(cc) || "VI".equals(cc);
-        return f ? Math.round(tempC * 9.0 / 5.0 + 32.0) + "\u00B0F"
-                : Math.round(tempC) + "\u00B0C";
+        return Math.round(tempC) + "\u00B0C";
     }
 
     static void refresh(Context context, boolean force, Runnable onDone) {

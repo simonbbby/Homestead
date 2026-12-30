@@ -89,6 +89,8 @@ final class Backgrounds {
     static final String PHOTO_ID = "photo";
     /** Bing's daily image; its cache is separate from the photo the user supplied. */
     static final String BING_ID = BingWallpaper.ID;
+    /** The photos of a Google Photos album, one after the other; also kept apart from the photo. */
+    static final String GPHOTOS_ID = GooglePhotos.ID;
     /** TV-rendered animated backgrounds (prefix "anim_"). */
     static final String[] ANIMATED_IDS = {
             AnimatedBackgroundDrawable.ID_WEATHER
@@ -139,6 +141,7 @@ final class Backgrounds {
     static Preset current(Context c) {
         String id = currentId(c);
         if (BING_ID.equals(id)) return BingWallpaper.file(c) != null ? PHOTO_LOOK : PRESETS[0];
+        if (GPHOTOS_ID.equals(id)) return GooglePhotos.file(c) != null ? PHOTO_LOOK : PRESETS[0];
         if (PHOTO_ID.equals(id) || isLandscape(id) || isAnimated(id)) return PHOTO_LOOK;
         for (int i = 0; i < PRESETS.length; i++) {
             if (PRESETS[i].id.equals(id)) return PRESETS[i];
@@ -172,13 +175,18 @@ final class Backgrounds {
     /** The photo sent from a computer or picked on the TV is the chosen look. */
     static boolean photoChosen(Context c) { return PHOTO_ID.equals(currentId(c)); }
 
-    /** A picture read from a file is the chosen look: the photo, or Bing's image once it is here. */
+    /**
+     * A picture read from a file is the chosen look: the photo, or Bing's image or an album's
+     * photo once it is here.
+     */
     static boolean pictureChosen(Context c) {
-        return photoChosen(c) || (BING_ID.equals(currentId(c)) && BingWallpaper.file(c) != null);
+        return photoChosen(c) || (BING_ID.equals(currentId(c)) && BingWallpaper.file(c) != null)
+                || (GPHOTOS_ID.equals(currentId(c)) && GooglePhotos.file(c) != null);
     }
 
-    /** The file behind the chosen look, or null: Bing's cache when Bing is chosen, else the photo. */
+    /** The file behind the chosen look, or null: Bing's or the album's own, else the photo. */
     static File pictureFile(Context c) {
+        if (GPHOTOS_ID.equals(currentId(c))) return GooglePhotos.file(c);
         return BING_ID.equals(currentId(c)) ? BingWallpaper.file(c) : photoFile(c);
     }
 
@@ -235,6 +243,7 @@ final class Backgrounds {
     static String label(Context c) {
         String id = currentId(c);
         if (BING_ID.equals(id)) return c.getString(R.string.bg_bing);
+        if (GPHOTOS_ID.equals(id)) return c.getString(R.string.bg_gphotos);
         if (isAnimated(id)) return animatedName(c, id);
         if (isLandscape(id)) return landscapeName(c, id);
         if (!photoChosen(c)) return name(c, current(c));

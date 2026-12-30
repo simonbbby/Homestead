@@ -98,7 +98,11 @@ public class MainActivity extends Activity implements HomeGrid.Listener {
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if (home != null) home.closePanels();
+        if (home == null) return;
+        home.closePanels();
+        // While the overlay is up it has gone back to the dock already, and the rows may have
+        // been opened on it since: this activity takes them over as they are.
+        if (!HomeRedirectService.isOverlayUp() && !HomeWatchService.isOverlayUp()) home.leaveRows();
     }
 
     /** Called by the service after it reloads the shared model. */

@@ -67,6 +67,8 @@
   <string name="opt_design_dock">Dock</string>
   <string name="opt_dock_tiles">Tiles in the dock</string>
   <string name="opt_dock_tiles_help">How many tiles the dock holds, from 1 to 8. Fewer tiles are bigger.</string>
+  <string name="opt_dock_only">Dock only</string>
+  <string name="opt_dock_only_help">Leaves only the dock on the home screen. Settings at the top right then opens the other rows: Inputs &amp; System, where Homestead\'s own settings are, and Non-TV Applications. With more apps than tiles, the dock scrolls sideways.</string>
 
   <!-- Settings -->
   <string name="set_title">Settings</string>
@@ -306,11 +308,14 @@
   <string name="health_c_pact">PACT usage collection</string>
   <string name="health_c_limit_platform">Limit ad tracking (platform)</string>
   <string name="health_c_limit_3p">Limit ad tracking (3rd party)</string>
+  <string name="health_c_limit_3p_help">Fire OS keeps this switch, but on the TV this was checked on nothing acts on it: apps go by \"Limit ad tracking (platform)\". Harmless to switch on, but do not expect a difference.</string>
   <string name="health_saver_hdr">Screensaver</string>
-  <string name="health_saver_row">In use</string>
+  <string name="health_saver_row">Screensaver</string>
   <string name="health_saver_basic">basic colours</string>
   <string name="health_saver_default">TV default (Amazon\'s)</string>
-  <string name="health_saver_default_off">TV default, package off</string>
+  <string name="health_saver_default_off">none (Amazon\'s is off)</string>
+  <string name="health_saver_ambient">Ambient Experience instead</string>
+  <string name="health_ambient_help">Amazon\'s own idle screen, with art, photos and the weather. While it is on, Fire OS runs it in place of the screensaver below. Off, the TV goes to standby when it is idle. The same switch as Settings > Display &amp; Sounds > Ambient Experience.</string>
   <string name="health_saver_help">Basic colours, or the TV\'s default: Amazon\'s screensaver, which shows its picture collection with sponsored images, or your own Amazon Photos album if you set one up. Press to switch between the two. Not part of \"Apply all of the above\". The default needs the Amazon screensaver package switched on in Debloat.</string>
   <string name="health_ads_privacy">Ads &amp; privacy</string>
   <string name="health_apply_all">Apply all of the above</string>
@@ -318,21 +323,28 @@
   <string name="health_needs_setup">needs Setup</string>
   <string name="health_ro_note">These rows are read-only right now. One permission makes all of them changeable from the remote, permanently - see \"Commands for a computer\" below.</string>
   <string name="health_adb_note">Applied through the ADB link. Setup also grants this app WRITE_SECURE_SETTINGS, after which these rows keep working with the link switched off.</string>
-  <string name="health_packages">Ad &amp; telemetry packages</string>
+  <string name="health_packages">Packages on the Debloat list</string>
   <string name="health_p_off">Switched off</string>
-  <string name="health_p_left">Still to switch off</string>
+  <string name="health_p_left">Ads &amp; telemetry still to switch off</string>
+  <string name="health_p_extras">Optional extras still on</string>
   <string name="health_p_fireos">Protected by Fire OS</string>
   <string name="health_p_locked">Kept on for safety</string>
-  <string name="health_p_choice">Left on by choice (marked caution)</string>
+  <string name="health_p_choice">Left on (marked caution)</string>
   <string name="health_open_debloat">Open Debloat</string>
-  <string name="health_p_all_off">Everything on the list that Fire OS lets an app switch off is off.</string>
+  <string name="health_p_all_off">Every ad and telemetry package that Fire OS lets an app switch off is off.</string>
   <plurals name="health_p_some_left">
-    <item quantity="one">%1$d of the listed packages can still be switched off. Debloat can switch them off one at a time or all at once, and put them back the same way. Packages Fire OS refuses are counted as protected once Debloat has tried them.</item>
-    <item quantity="other">%1$d of the listed packages can still be switched off. Debloat can switch them off one at a time or all at once, and put them back the same way. Packages Fire OS refuses are counted as protected once Debloat has tried them.</item>
+    <item quantity="one">%1$d ad or telemetry package can still be switched off. Debloat can switch it off, and put it back the same way. Packages Fire OS refuses are counted as protected once Debloat has tried them.</item>
+    <item quantity="other">%1$d ad and telemetry packages can still be switched off. Debloat can switch them off one at a time or all at once, and put them back the same way. Packages Fire OS refuses are counted as protected once Debloat has tried them.</item>
   </plurals>
-  <string name="health_p_protected_note">A few telemetry packages are protected by Fire OS and cannot be switched off by any app, even with the privacy switches above off.</string>
+  <plurals name="health_p_extras_left">
+    <item quantity="one">%1$d optional extra is still on. It is neither an ad nor telemetry: switch it off in Debloat only if you do not use it.</item>
+    <item quantity="other">%1$d optional extras, such as tutorials, are still on. They are neither ads nor telemetry: switch them off in Debloat only if you do not use them.</item>
+  </plurals>
+  <string name="health_p_protected_note">Some ad and telemetry packages are protected by Fire OS and cannot be switched off by any app, even with the privacy switches above off.</string>
   <string name="health_resources">Resources</string>
   <string name="health_mem">Free memory</string>
+  <string name="health_swap">Free swap</string>
+  <string name="health_mem_help">Measured when this page was opened. Free memory includes what Android can clear at once for another app. Swap holds the compressed memory of apps in the background: when it is nearly full, apps reload more often as you switch between them.</string>
   <string name="health_storage">Free storage</string>
   <string name="health_x_of_y">%1$s of %2$s</string>
   <string name="health_disabled_total">Packages disabled on this TV</string>
@@ -353,6 +365,23 @@
   <string name="db_bulk_caution_note">Alexa and the Extras marked caution: voice search, casting, smart-home and the like. Each removes a feature, so read the rows below before using this.</string>
   <string name="db_undo">Undo everything this app switched off</string>
   <string name="db_undo_note">Switches back on exactly the packages this app switched off, and nothing else.</string>
+  <string name="db_pick">Choose from a checklist</string>
+  <string name="db_pick_sub">A tick means off. Nothing changes until you select Apply.</string>
+  <string name="db_pick_note">Tick whole groups or single items, then apply them all together. Clear the tick on something that is off to switch it back on.</string>
+  <string name="db_pick_none">No changes to apply</string>
+  <string name="db_pick_all">Whole group</string>
+  <string name="db_pick_all_help">Ticks every item in this group, or clears them if all are ticked. Anything Fire OS has already refused to switch off is left out; you can still tick it on its own row.</string>
+  <string name="db_pick_count">%1$d of %2$d ticked</string>
+  <string name="db_pick_will_off">will switch off</string>
+  <string name="db_pick_will_on">will switch back on</string>
+  <string name="db_pick_refused">on - refused by Fire OS</string>
+  <string name="db_pick_done">%1$d of %2$d changed</string>
+  <string name="db_pick_features">Features you may use</string>
+  <string name="db_pick_left_out">Not shown: packages this TV does not have, and Amazon\'s launcher, which has its own row on the Debloat page.</string>
+  <plurals name="db_pick_apply">
+    <item quantity="one">Apply %1$d change</item>
+    <item quantity="other">Apply %1$d changes</item>
+  </plurals>
   <string name="db_link_open_setup">ADB link - open Setup to connect</string>
   <string name="db_nothing_undo">nothing to undo</string>
   <string name="db_n_restore">%1$d to restore</string>
@@ -505,6 +534,12 @@
   <string name="bg_daily">Daily online wallpaper</string>
   <string name="bg_bing">Bing image of the day</string>
   <string name="bg_bing_help">Shows Bing\'s picture of the day. Homestead looks for a new one when it opens, over HTTPS, and keeps the last one for when the TV is offline. Your own photo is not touched.</string>
+  <string name="bg_gphotos">Google Photos album</string>
+  <string name="bg_gphotos_help">Shows the photos of an album shared by link, another one every minute while the home screen is open, with the date each was taken. Homestead reads the album\'s page from Google over HTTPS and keeps the last 40 photos for when the TV is offline.</string>
+  <string name="gp_link">Album link</string>
+  <string name="gp_link_help">In Google Photos, open the album and choose Share, then Create link, and enter that link here. Anyone who has the link can see the album. For several albums, put a space between their links.</string>
+  <string name="gp_save">Save link</string>
+  <string name="gp_failed">album could not be read</string>
   <string name="bg_bing_loading">downloading…</string>
   <string name="bg_bing_failed">download failed</string>
   <string name="bg_bing_market">Bing region</string>

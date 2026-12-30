@@ -141,12 +141,14 @@ public final class SettingsPanel {
             public void run() { host.showPanel(FireTvSettingsPanel.build(c, host)); }
         }).opens().setHelp(c.getString(R.string.set_firetv_help));
 
-        final Panel.Row updates = p.addRow(c.getString(R.string.set_updates),
-                "v" + UpdateChecker.installedVersionName(c), null);
-        updates.setValueColor(0xFF8FA3B8);
-        updates.cell.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { UpdatePanel.checkNow(c, host, updates); }
-        });
+        if (UpdateChecker.ENABLED) {
+            final Panel.Row updates = p.addRow(c.getString(R.string.set_updates),
+                    "v" + UpdateChecker.installedVersionName(c), null);
+            updates.setValueColor(0xFF8FA3B8);
+            updates.cell.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { UpdatePanel.checkNow(c, host, updates); }
+            });
+        }
 
         p.addRow(c.getString(R.string.set_close), "", new Runnable() {
             public void run() { host.closePanel(); }
@@ -209,12 +211,29 @@ public final class SettingsPanel {
         final Panel.Row dockSize = p.addRow(c.getString(R.string.opt_dock_tiles),
                 String.valueOf(Prefs.dockTiles(c)), null);
         dockSize.cell.setVisibility(Prefs.design(c) == Prefs.DESIGN_DOCK ? View.VISIBLE : View.GONE);
+        // Not offered in Simple mode, which has no Settings button to open the other rows with.
+        final Panel.Row dockOnly = p.addRow(c.getString(R.string.opt_dock_only),
+                onOff(Prefs.dockOnly(c)), null).asSwitch();
+        dockOnly.setHelp(c.getString(R.string.opt_dock_only_help));
+        dockOnly.cell.setVisibility(Prefs.dockLayout(c) && !Prefs.simpleMode(c)
+                ? View.VISIBLE : View.GONE);
+        dockOnly.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                boolean n = !Prefs.dockOnly(c);
+                Prefs.setDockOnly(c, n);
+                dockOnly.setValue(onOff(n));
+                host.rebuildGrid();
+            }
+        });
         design.cell.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 int n = (Prefs.design(c) + 1) % designs.length;
                 Prefs.setDesign(c, n);
                 design.setValue(c.getString(designs[n]));
                 dockSize.cell.setVisibility(n == Prefs.DESIGN_DOCK ? View.VISIBLE : View.GONE);
+                dockOnly.cell.setVisibility(n == Prefs.DESIGN_DOCK && !Prefs.simpleMode(c)
+                        ? View.VISIBLE : View.GONE);
+                dockOnly.setValue(onOff(Prefs.dockOnly(c)));
                 if (orderRow[0] != null) orderRow[0].setValue(orderSummary(c));
                 host.rebuildGrid();
                 changed.run();
@@ -630,6 +649,11 @@ public final class SettingsPanel {
                             good = false;
                         }
                     }
+                    if (on && ids.get(i).equals(Backgrounds.GPHOTOS_ID)) {
+                        good = !GooglePhotos.failed(c) && GooglePhotos.linked(c);
+                        v = GooglePhotos.busy() ? c.getString(R.string.weather_loading)
+                                : good ? c.getString(R.string.bg_in_use) : albumSummary(c);
+                    }
                     if (on && ids.get(i).equals(WeatherService.ID)) {
                         WeatherService.State ws = WeatherService.current(c);
                         if (WeatherService.busy()) {
@@ -690,6 +714,37 @@ public final class SettingsPanel {
         p.addRow(c.getString(R.string.set_photo_pick), "", new Runnable() {
             public void run() { host.showPanel(PhotoPanel.build(c, host)); }
         }).opens().setHelp(c.getString(R.string.set_photo_pick_help));
+
+        // A Google Photos album, shared by link: its photos one after the other.
+        p.addHeader("Google Photos");
+        final Panel.Row[] linkRow = new Panel.Row[1];
+        final Panel.Row album = p.addRow(c.getString(R.string.bg_gphotos), "", null);
+        album.setHelp(c.getString(R.string.bg_gphotos_help));
+        final Runnable albumRead = new Runnable() {
+            public void run() {
+                mark.run();
+                linkRow[0].setValue(albumSummary(c));
+                host.rebuildGrid();
+                changed.run();
+            }
+        };
+        album.cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Backgrounds.choose(c, Backgrounds.GPHOTOS_ID);
+                GooglePhotos.refresh(c, true, albumRead);
+                albumRead.run();
+                // No album to show yet: ask for its link right away.
+                if (!GooglePhotos.linked(c)) host.showPanel(buildAlbumLink(c, host, albumRead));
+            }
+        });
+        rows.add(album);
+        ids.add(Backgrounds.GPHOTOS_ID);
+        linkRow[0] = p.addRow(c.getString(R.string.gp_link), albumSummary(c), null).opens();
+        linkRow[0].setValueColor(0xFF8FA3B8);
+        linkRow[0].setHelp(c.getString(R.string.gp_link_help));
+        linkRow[0].cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { host.showPanel(buildAlbumLink(c, host, albumRead)); }
+        });
 
         // Landscapes shipped in the app: a look of its own each, no computer needed, and the
         // photo sent before stays where it is.
@@ -840,6 +895,43 @@ public final class SettingsPanel {
     }
 
     private static final int IN_USE = 0xFFA7D28F;
+
+    /** The album row's value. The link itself is not shown: whoever has it can see the album. */
+    private static String albumSummary(Context c) {
+        if (!GooglePhotos.linked(c)) return c.getString(R.string.weather_none);
+        if (GooglePhotos.busy()) return c.getString(R.string.weather_loading);
+        if (GooglePhotos.failed(c)) return c.getString(R.string.gp_failed);
+        int n = GooglePhotos.count(c);
+        return n == 0 ? "" : c.getResources().getQuantityString(R.plurals.photo_n, n, n);
+    }
+
+    private static View buildAlbumLink(final Context c, final Host host, final Runnable onSaved) {
+        final Panel p = new Panel(c, c.getString(R.string.gp_link), null, Panel.SHEET);
+        p.addSectionHelp(c.getString(R.string.gp_link_help));
+        final android.widget.EditText field =
+                p.addField(Prefs.photoAlbums(c), "https://photos.app.goo.gl/…");
+        p.addRow(c.getString(R.string.gp_save), "", new Runnable() {
+            public void run() { saveAlbumLink(c, host, field.getText().toString(), onSaved); }
+        });
+        p.addRow(c.getString(R.string.weather_city_clear), "", new Runnable() {
+            public void run() { saveAlbumLink(c, host, "", onSaved); }
+        });
+        p.addRow(c.getString(R.string.set_back), "", new Runnable() {
+            public void run() { host.closePanel(); }
+        });
+        return p.root;
+    }
+
+    private static void saveAlbumLink(Context c, Host host, String links, Runnable onSaved) {
+        String before = Prefs.photoAlbums(c);
+        Prefs.setPhotoAlbums(c, links);
+        if (!Prefs.photoAlbums(c).equals(before)) GooglePhotos.linksChanged(c);
+        // Entering an album is asking to see it.
+        if (GooglePhotos.linked(c)) Backgrounds.choose(c, Backgrounds.GPHOTOS_ID);
+        host.closePanel();
+        GooglePhotos.refresh(c, true, onSaved);
+        onSaved.run();
+    }
 
     /** A preset's colours as a small rounded sample, edged so dark ones show on the page. */
     private static android.graphics.drawable.Drawable swatch(Context c, Backgrounds.Preset look) {

@@ -213,6 +213,12 @@ public final class Prefs {
         sp(c).edit().putBoolean(K_SHARED_PHOTO, v).apply();
     }
 
+    /** Share links of Google Photos albums, separated by spaces; empty when none. Private. */
+    public static String photoAlbums(Context c) { return sp(c).getString("photo_albums", ""); }
+    public static void setPhotoAlbums(Context c, String v) {
+        sp(c).edit().putString("photo_albums", v == null ? "" : v.trim().replaceAll("\\s+", " ")).apply();
+    }
+
     public static int clockMode(Context c) { return sp(c).getInt(K_CLOCK, CLOCK_24H); }
     public static void setClockMode(Context c, int v) { sp(c).edit().putInt(K_CLOCK, v).apply(); }
     /** False until the clock has been set, by the user or by the first run. */
@@ -336,6 +342,15 @@ public final class Prefs {
     public static void setDesign(Context c, int v) { sp(c).edit().putInt("home_design", v).apply(); }
     /** The dock layout is what the home screen draws: Dock chosen, with or without Simple mode. */
     public static boolean dockLayout(Context c) { return design(c) == DESIGN_DOCK; }
+
+    /**
+     * The home screen is the dock and nothing else; the other rows are a page of their own
+     * behind the bar's Settings button. Not in Simple mode, which has no such button.
+     */
+    public static boolean dockOnly(Context c) {
+        return dockLayout(c) && !simpleMode(c) && sp(c).getBoolean("dock_only", false);
+    }
+    public static void setDockOnly(Context c, boolean v) { sp(c).edit().putBoolean("dock_only", v).apply(); }
 
     public static final int DOCK_TILES_MIN = 1, DOCK_TILES_MAX = 8;
 

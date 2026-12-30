@@ -131,6 +131,8 @@ public final class AppModel {
         public String tvLabel;
         /** Inputs: the TV reports a device on this input. */
         public boolean connected;
+        /** Live TV on a device without a tuner: opens the channel guide, and sorts as an app. */
+        public boolean guide;
         /** The banner's dominant colour, for the dock design's glow; 0 without a banner. */
         public int accent;
 
@@ -497,6 +499,7 @@ public final class AppModel {
             parts.add("inputs failed");
         }
         if (liveTvAvailable(c)) parts.add("livetv");
+        else if (liveGuide(c) != null) parts.add("liveguide");
         if (amazonLauncherOn(c)) parts.add("amazonhome");
         parts.add("reverted:" + reverted(c));
         Collections.sort(parts);
@@ -524,6 +527,25 @@ public final class AppModel {
     }
 
     /**
+     * Amazon's Live TV guide, for a device without a tuner (a Fire TV Stick): the channels of
+     * the apps on it, Prime Video's free ones among them. Null when this Fire OS has none that
+     * other apps may open.
+     */
+    static Intent liveGuide(Context c) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("livetv://showEpg"));
+            i.setPackage(LIVETV_PKG);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            android.content.pm.ResolveInfo r = c.getPackageManager().resolveActivity(i, 0);
+            if (r == null || r.activityInfo == null || !r.activityInfo.exported
+                    || r.activityInfo.permission != null) return null;
+            return i;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
      * A tuner in the TV itself. Channel apps (Tubi, Prime Video, Fire TV Channels...) also
      * register inputs of TYPE_TUNER, so the type alone would match on any device with one
      * of them. Android gives a hardware input the id "<service>/HW<n>"; an app's input id is
@@ -546,9 +568,11 @@ public final class AppModel {
     }
 
     private static void loadInputs(Context c) {
-        if (liveTvAvailable(c)) {
+        boolean tuner = liveTvAvailable(c);
+        if (tuner || liveGuide(c) != null) {
             Item tv = new Item();
             tv.type = TYPE_LIVETV;
+            tv.guide = !tuner;
             tv.label = c.getString(R.string.home_livetv);
             tv.glyph = R.drawable.ic_in_antenna;
             ITEMS.add(tv);
@@ -820,7 +844,7 @@ public final class AppModel {
         Collections.sort(ITEMS, new Comparator<Item>() {
             public int compare(Item x, Item y) {
                 // The rows first, so a pin only ever moves a tile within its own row.
-                if (group(x.type) != group(y.type)) return group(x.type) - group(y.type);
+                if (group(x) != group(y)) return group(x) - group(y);
                 int px = pinRank(x), py = pinRank(y);
                 if (px != py) return px < py ? -1 : 1;
                 if (x.type != y.type) return rank(x.type) - rank(y.type);
@@ -849,8 +873,14 @@ public final class AppModel {
                 Integer i = pinAt.isEmpty() ? null : pinAt.get(it.key());
                 return i == null ? Integer.MAX_VALUE : i;
             }
-            /** The home screen's rows: the inputs row holds Live TV, the inputs and the system tiles. */
-            private int group(int t) {
+            /**
+             * The home screen's rows: the inputs row holds Live TV, the inputs and the system
+             * tiles. Without a tuner Live TV is one more app: with the TV apps, right after
+             * the pinned ones.
+             */
+            private int group(Item it) {
+                int t = it.type;
+                if (it.guide) return 3;
                 if (t == TYPE_RESTORE) return 0;
                 if (t == TYPE_SHORTCUT) return 2;
                 if (t == TYPE_APP) return 3;

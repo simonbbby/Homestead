@@ -93,6 +93,8 @@ public class HomeGrid implements SettingsPanel.Host {
     private static final int GLOW_ALPHA = 0x8A;
     private static final float DOCK_FOCUS_SCALE = 1.12f;
     private static final int DOCK_LIFT_DP = 10;
+    /** How much of the next tile shows at the end of a dock that scrolls, so it is seen to. */
+    private static final float DOCK_PEEK = 0.35f;
     private static final android.view.animation.Interpolator DOCK_IN =
             new android.view.animation.OvershootInterpolator(2.2f);
     private static final android.view.animation.Interpolator DOCK_OUT =
@@ -125,6 +127,20 @@ public class HomeGrid implements SettingsPanel.Host {
     private int focusedAccent;
     /** The dock's title line, naming the focused dock tile; null without a dock. */
     private TextView dockTitle;
+    /** At the other end of that line: when the album's photo behind it was taken. */
+    private TextView dockCaption;
+    private String photoCaption = "";
+    /** The home screen is the dock alone, and Settings opens the other rows (Prefs.dockOnly). */
+    private boolean dockOnly;
+    /**
+     * Those rows are open in place of the dock. Shared by the overlay's grid and the
+     * activity's, like layoutGen, so they stay open across the handoff; rowsPage is what
+     * this grid has drawn.
+     */
+    private static boolean rowsOpen;
+    private boolean rowsPage;
+    /** Where Down from the bar goes: the dock tile last used, or the page's first tile. */
+    private String downKey;
     private final java.util.Set<String> dockKeys = new java.util.LinkedHashSet<String>();
 
     private final Map<String, View> cellsByKey = new HashMap<String, View>();
@@ -210,6 +226,7 @@ public class HomeGrid implements SettingsPanel.Host {
         // key listener on the root would never fire.
         root = new FrameLayout(c) {
             @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+                if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) layOutNow();
                 if (e.getAction() == android.view.KeyEvent.ACTION_UP) {
                     lastKey = e.getKeyCode();
                     lastKeyDevice = e.getDeviceId();
@@ -245,6 +262,14 @@ public class HomeGrid implements SettingsPanel.Host {
                         if (e.getAction() == android.view.KeyEvent.ACTION_UP) stopMoving();
                         return true;
                     }
+                }
+                // Back from the rows behind Settings: the dock again, on the button that opened them.
+                if (e.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK && rowsPage) {
+                    if (e.getAction() == android.view.KeyEvent.ACTION_UP) {
+                        leaveRows();
+                        selectKey(SETTINGS_PILL);
+                    }
+                    return true;
                 }
                 // Menu opens the focused tile's menu (pin, move, hide), as the stock Fire TV
                 // launcher does (long-press also works). In Simple mode it opens nothing, and
@@ -424,6 +449,9 @@ public class HomeGrid implements SettingsPanel.Host {
     private String painted;
     /** The weather label: the place, temperature and condition, top centre. */
     private TextView weatherBadge;
+    /** With the bar, the weather stands beside the clock instead; null without the bar. */
+    private TextView barWeather;
+    private View weatherRule;
     /** What the weather label says in full; null while there is no weather to show. */
     private String paintedBadge;
     /** The same without the place, for a bar that leaves little room. */
@@ -440,6 +468,9 @@ public class HomeGrid implements SettingsPanel.Host {
             public void run() { applyBackground(); }
         });
         WeatherService.refresh(ctx, false, new Runnable() {
+            public void run() { applyBackground(); }
+        });
+        GooglePhotos.refresh(ctx, false, new Runnable() {
             public void run() { applyBackground(); }
         });
         Backgrounds.Preset p = Backgrounds.current(ctx);
@@ -506,14 +537,21 @@ public class HomeGrid implements SettingsPanel.Host {
         if (state.equals(painted)) return;
         painted = state;
         look = p;
+        if (!state.startsWith("photo|loading")) {
+            photoCaption = photo != null && Backgrounds.GPHOTOS_ID.equals(id) ? takenLabel() : "";
+            if (dockCaption != null) dockCaption.setText(photoCaption);
+        }
         // The glow belongs to the colour presets; over a picture it only tints it.
         if (dock) setGlow(focusedAccent);
         if (animated) {
             root.setBackground(Backgrounds.animatedDrawable(ctx, id));
         } else {
-            root.setBackground(photo != null ? Backgrounds.photoDrawable(ctx, photo)
-                    : Backgrounds.drawable(p));
+            Drawable next = photo != null ? Backgrounds.photoDrawable(ctx, photo)
+                    : Backgrounds.drawable(p);
+            if (photo != null && Backgrounds.GPHOTOS_ID.equals(id)) fadeTo(next);
+            else root.setBackground(next);
         }
+        if (barWeather != null) paintText(barWeather);
         paintText(clock);
         paintText(greet);
         paintText(date);
@@ -532,6 +570,43 @@ public class HomeGrid implements SettingsPanel.Host {
         for (View cell : cellsByKey.values()) style(cell, cell == focusedCell);
     }
 
+    /** One photo of the album into the next; at once where there is nothing on screen to fade. */
+    private void fadeTo(final Drawable next) {
+        Drawable from = root.getBackground();
+        // Still fading: go on from the photo that was coming in.
+        if (from instanceof android.graphics.drawable.TransitionDrawable) {
+            from = ((android.graphics.drawable.TransitionDrawable) from).getDrawable(1);
+        }
+        if (from == null || !root.isShown()) { root.setBackground(next); return; }
+        final android.graphics.drawable.TransitionDrawable t =
+                new android.graphics.drawable.TransitionDrawable(new Drawable[] { from, next });
+        root.setBackground(t);
+        t.startTransition(PHOTO_FADE_MS);
+        // The photo that went out is let go of (about 8 MB).
+        root.postDelayed(new Runnable() {
+            public void run() { if (root.getBackground() == t) root.setBackground(next); }
+        }, PHOTO_FADE_MS + 100L);
+    }
+
+    private static final int PHOTO_FADE_MS = 1200;
+
+    /** When the photo shown was taken, by the clock of the place it was taken in; "" if unknown. */
+    private String takenLabel() {
+        long at = GooglePhotos.taken(ctx);
+        if (at == Long.MIN_VALUE) return "";
+        Locale l = Locale.getDefault();
+        SimpleDateFormat day = new SimpleDateFormat(
+                android.text.format.DateFormat.getBestDateTimePattern(l, "yMMMMd"), l);
+        SimpleDateFormat time = new SimpleDateFormat(
+                Prefs.clockMode(ctx) == Prefs.CLOCK_12H ? "h:mm a" : "HH:mm", l);
+        // The time difference is already in the value.
+        java.util.TimeZone utc = java.util.TimeZone.getTimeZone("UTC");
+        day.setTimeZone(utc);
+        time.setTimeZone(utc);
+        Date d = new Date(at);
+        return day.format(d) + "  •  " + time.format(d);
+    }
+
     /**
      * Show the weather label, unless the bar's top line is naming a tile: both sit in the
      * middle of the top there, and the name of what is selected matters more. The label is
@@ -539,6 +614,20 @@ public class HomeGrid implements SettingsPanel.Host {
      */
     private void placeBadge() {
         if (weatherBadge == null) return;
+        if (barWeather != null) {
+            // Beside the clock: the temperature as large as the bar allows, the words small.
+            weatherBadge.setVisibility(View.GONE);
+            int cut = badgeBrief == null ? -1 : badgeBrief.indexOf("  •  ");
+            if (cut > 0) {
+                SpannableString s = new SpannableString(badgeBrief.substring(0, cut) + "  "
+                        + badgeBrief.substring(cut + 5));
+                s.setSpan(new RelativeSizeSpan(0.58f), cut + 2, s.length(), 0);
+                barWeather.setText(s);
+            }
+            barWeather.setVisibility(cut > 0 ? View.VISIBLE : View.GONE);
+            weatherRule.setVisibility(cut > 0 && clock.length() > 0 ? View.VISIBLE : View.GONE);
+            return;
+        }
         boolean named = topTitle != null && topTitle == barSpacer && topTitle.length() > 0;
         weatherBadge.setVisibility(paintedBadge != null && !named ? View.VISIBLE : View.GONE);
     }
@@ -608,6 +697,9 @@ public class HomeGrid implements SettingsPanel.Host {
      */
     public void minuteTick() {
         updateClock();
+        GooglePhotos.refresh(ctx, false, new Runnable() {
+            public void run() { applyBackground(); }
+        });
         if (WeatherService.shown(ctx)) {
             WeatherService.refresh(ctx, false, new Runnable() {
                 public void run() { applyBackground(); }
@@ -954,6 +1046,7 @@ public class HomeGrid implements SettingsPanel.Host {
     private int rowOf(AppModel.Item it) {
         if (it.type == AppModel.TYPE_RESTORE) return 0;
         if (it.type == AppModel.TYPE_SHORTCUT) return 2;
+        if (it.guide) return 3;
         if (it.type != AppModel.TYPE_APP) return 1;
         if (it.banner != null && (it.tvApp || Prefs.appsOneRow(ctx))) return 3;
         return 4;
@@ -1096,6 +1189,23 @@ public class HomeGrid implements SettingsPanel.Host {
         }
     }
 
+    /** The rows behind the bar's Settings button, in place of the dock. */
+    private void openRows() {
+        rowsOpen = true;
+        layoutGen++;
+        rebuild();
+        selectKey(downKey);
+    }
+
+    /** From those rows back to the dock; nothing happens when they are not open. */
+    public void leaveRows() {
+        if (!rowsOpen && !rowsPage) return;
+        stopMoving();
+        rowsOpen = false;
+        layoutGen++;
+        rebuild();
+    }
+
     /**
      * Back to the plain grid. A Home press lands here, not on a page left open earlier.
      * The setup guide stays, on a first run or opened again from Settings: one of its steps
@@ -1206,6 +1316,12 @@ public class HomeGrid implements SettingsPanel.Host {
                 if (rowX != null) {
                     for (int i = 0; i < rows.size() && i < rowX.length; i++) {
                         if (rowX[i] > 0) rows.get(i).scrollTo(rowX[i], 0);
+                        // A key pressed since may have moved on to a tile past this offset.
+                        if (focusedCell != null && rows.get(i) instanceof CardRow
+                                && ((CardRow) rows.get(i)).peek > 0
+                                && rows.get(i).findFocus() == focusedCell) {
+                            ((CardRow) rows.get(i)).bring(focusedCell);
+                        }
                     }
                 }
             }
@@ -1253,12 +1369,24 @@ public class HomeGrid implements SettingsPanel.Host {
         return true;
     }
 
+    /**
+     * A key pressed while the tiles are being rebuilt is handled before the next frame lays
+     * them out. Until then they all sit at 0,0, and Right from a tile went to the top bar, or
+     * nowhere. So a key first puts the new tiles in their places.
+     */
+    private void layOutNow() {
+        if (!column.isLayoutRequested() || root.getWidth() == 0 || root.getHeight() == 0) return;
+        root.measure(View.MeasureSpec.makeMeasureSpec(root.getWidth(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(root.getHeight(), View.MeasureSpec.EXACTLY));
+        root.layout(root.getLeft(), root.getTop(), root.getRight(), root.getBottom());
+    }
+
     /** Rebuild the views over the current model; nothing is re-decoded. */
     public void rebuild() {
         String keep = focusedKey;
         int y = scroll.getScrollY();
         int[] rx = getRowScrollX();
-        boolean wasDock = dock;
+        boolean wasDock = dock, wasRows = rowsPage;
         build();
         // A picked-up tile that the rebuild no longer draws (hidden from the other grid, say).
         if (moving != null && !cellsByKey.containsKey(moving)) moving = null;
@@ -1266,7 +1394,7 @@ public class HomeGrid implements SettingsPanel.Host {
         // in the other), and so does what a page offset means, so a switch starts the page at
         // the top: the saved values are dropped and the page itself is scrolled back, since
         // applyScroll leaves a zero alone.
-        if (dock != wasDock) {
+        if (dock != wasDock || rowsPage != wasRows) {
             y = 0;
             rx = null;
             keepAtTop();
@@ -1294,8 +1422,12 @@ public class HomeGrid implements SettingsPanel.Host {
         builtGen = layoutGen;
         // Simple mode keeps the chosen design; it only drops the bar's pills and some tiles.
         dock = Prefs.design(ctx) == Prefs.DESIGN_DOCK;
+        dockOnly = Prefs.dockOnly(ctx);
+        rowsPage = rowsOpen && dockOnly;
+        downKey = null;
         dockKeys.clear();
         dockTitle = null;
+        dockCaption = null;
         if (!dock) setGlow(0);
         updateClock();
         try {
@@ -1310,6 +1442,8 @@ public class HomeGrid implements SettingsPanel.Host {
     /** Enough to get to Settings, using nothing that can throw. */
     private void buildFallback() {
         dock = false;
+        dockOnly = false;
+        rowsPage = false;
         setGlow(0);
         column.removeAllViews();
         cellsByKey.clear();
@@ -1369,11 +1503,15 @@ public class HomeGrid implements SettingsPanel.Host {
                 restore = it;
             } else if (it.type == AppModel.TYPE_SHORTCUT) {
                 shortcuts.add(it);
-            } else if (barShown && !Prefs.simpleMode(ctx) && it.type == AppModel.TYPE_SETTINGS) {
-                // The top bar has its own Settings pill; the tile would only repeat it.
+            } else if (barShown && !Prefs.simpleMode(ctx) && !dockOnly
+                    && it.type == AppModel.TYPE_SETTINGS) {
+                // The top bar has its own Settings pill; the tile would only repeat it. With
+                // the dock alone that pill opens the rows, and the tile is the way on.
                 continue;
             } else if (tvFirst && it.type == AppModel.TYPE_LIVETV) {
                 liveTv = it;
+            } else if (it.guide) {
+                tv.add(it);
             } else if (it.type == AppModel.TYPE_INPUT || it.type == AppModel.TYPE_LIVETV
                     || it.type == AppModel.TYPE_AMAZON_HOME
                     || it.type == AppModel.TYPE_SETTINGS || it.type == AppModel.TYPE_HEALTH) {
@@ -1414,6 +1552,10 @@ public class HomeGrid implements SettingsPanel.Host {
         // Shortcuts placed in the bar are its pills; only those placed as a row are tiles.
         if (Prefs.shortcutsPlace(ctx) != Prefs.SHORTCUTS_ROW) shortcuts.clear();
 
+        if (rowsPage) {
+            addRowsPage(inputs, shortcuts, nonTv);
+            return;
+        }
         if (dock) {
             addDockLayout(restore, liveTv, tv, inputs, shortcuts, nonTv);
             return;
@@ -1461,8 +1603,10 @@ public class HomeGrid implements SettingsPanel.Host {
                                List<AppModel.Item> inputs, List<AppModel.Item> shortcuts,
                                List<AppModel.Item> nonTv) {
         if (restore != null) addRestoreTile(restore);
-        int n = Math.min(dockCount(liveTv != null), tv.size());
+        // Alone on the screen, the dock holds every TV app and scrolls.
+        int n = dockOnly ? tv.size() : Math.min(dockCount(liveTv != null), tv.size());
         if (liveTv != null || n > 0) addDock(liveTv, tv.subList(0, n), restore == null);
+        if (dockOnly) return;
         List<AppModel.Item> grid = new ArrayList<AppModel.Item>();
         List<String> order = Prefs.rowOrder(ctx);
         for (int i = 0; i < order.size(); i++) {
@@ -1473,6 +1617,36 @@ public class HomeGrid implements SettingsPanel.Host {
             else grid.addAll(tv.subList(n, tv.size()));
         }
         if (!grid.isEmpty()) addTileGrid(grid);
+    }
+
+    /**
+     * The page behind Settings when the dock has the home screen to itself: the other rows
+     * under their headings, as the classic design draws them, in the order chosen in Settings.
+     */
+    private void addRowsPage(List<AppModel.Item> inputs, List<AppModel.Item> shortcuts,
+                             List<AppModel.Item> nonTv) {
+        boolean first = true;
+        List<String> order = Prefs.rowOrder(ctx);
+        for (int i = 0; i < order.size(); i++) {
+            String row = order.get(i);
+            List<AppModel.Item> items = row.equals(Prefs.ROW_INPUTS) ? inputs
+                    : row.equals(Prefs.ROW_NONTV) ? nonTv
+                    : row.equals(Prefs.ROW_SHORTCUTS) ? shortcuts : null;
+            if (items == null || items.isEmpty()) continue;
+            int title = row.equals(Prefs.ROW_INPUTS) ? R.string.home_sec_inputs
+                    : row.equals(Prefs.ROW_NONTV) ? R.string.home_sec_nontv
+                    : R.string.home_sec_settings;
+            rowHeaders.put(row, addHeader(ctx.getString(title), first));
+            if (row.equals(Prefs.ROW_NONTV)) addNonTv(items); else addCardRow(items);
+            if (first) {
+                downKey = items.get(0).key();
+                // Up from anywhere on the first row reaches the bar, as it does from the dock.
+                for (int j = 0; j < items.size(); j++) {
+                    dockCellKeys(cellsByKey.get(items.get(j).key()), j == 0, j == items.size() - 1);
+                }
+            }
+            first = false;
+        }
     }
 
     /**
@@ -1489,7 +1663,7 @@ public class HomeGrid implements SettingsPanel.Host {
      * into depends on the tile's width, so the size is settled in passes; an odd number of
      * them ends on the side where the tiles fit.
      */
-    private int dockTileH(boolean featured) {
+    private int dockTileH(boolean featured, boolean more) {
         int n = Prefs.dockTiles(ctx);
         int max = dp(DOCK_MAX_H_DP);
         int width = ctx.getResources().getDisplayMetrics().widthPixels - 2 * dp(MARGIN_DP);
@@ -1497,8 +1671,10 @@ public class HomeGrid implements SettingsPanel.Host {
         for (int pass = 0; pass < 3; pass++) {
             int normalW = h * 16 / 9;
             int widest = featured ? normalW * 3 / 2 : normalW;
-            int avail = width - 2 * dockPadH(widest) - (n - 1) * dp(GAP_DP);
-            int w = featured ? avail * 2 / (2 * n + 1) : avail / n;
+            // A dock that scrolls shows a part of the next tile where its end room would be.
+            int avail = width - (more ? 1 : 2) * dockPadH(widest) - (more ? n : n - 1) * dp(GAP_DP);
+            float parts = n + (featured ? 0.5f : 0f) + (more ? DOCK_PEEK : 0f);
+            int w = (int) (avail / parts);
             h = Math.min(max, w * 9 / 16);
         }
         return h;
@@ -1522,11 +1698,26 @@ public class HomeGrid implements SettingsPanel.Host {
         title.setEllipsize(TextUtils.TruncateAt.END);
         paintText(title);
         title.setText(liveTv != null ? liveTv.label : apps.get(0).label);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+        TextView caption = new TextView(ctx);
+        caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        caption.setSingleLine(true);
+        caption.setAlpha(0.9f);
+        paintText(caption);
+        caption.setText(photoCaption);
+        // Tagged like a row's heading, so a new background repaints both texts.
+        LinearLayout line = new LinearLayout(ctx);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setTag(HEAD_TAG);
+        line.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams cap = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.bottomMargin = dp(10);
+        cap.leftMargin = dp(16);
+        cap.rightMargin = dp(4);
+        line.addView(caption, cap);
 
-        int h = dockTileH(liveTv != null);
+        // More apps than the chosen number of tiles: the dock scrolls.
+        boolean more = apps.size() > dockCount(liveTv != null);
+        int h = dockTileH(liveTv != null, more);
         int normalW = h * 16 / 9;
         int featuredW = normalW * 3 / 2;
         // Room inside the band for a focused tile's growth and its lifted shadow, which would
@@ -1539,26 +1730,35 @@ public class HomeGrid implements SettingsPanel.Host {
         // few tiles. The title line starts at the band's left end and stays within it.
         int count = apps.size() + (liveTv != null ? 1 : 0);
         int inner = ctx.getResources().getDisplayMetrics().widthPixels - 2 * dp(MARGIN_DP);
-        int bandW = Math.min(inner, 2 * padH + (liveTv != null ? featuredW : 0)
+        int bandW = more ? inner : Math.min(inner, 2 * padH + (liveTv != null ? featuredW : 0)
                 + apps.size() * normalW + (count - 1) * dp(GAP_DP));
         int inset = (inner - bandW) / 2;
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                bandW, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.bottomMargin = dp(10);
         tlp.leftMargin = inset;
-        title.setMaxWidth(bandW);
 
         if (pin) {
             // Open space above the dock, so it sits at the bottom of the first screen.
-            title.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            line.measure(View.MeasureSpec.makeMeasureSpec(bandW, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) scroll.getLayoutParams();
             int spacer = ctx.getResources().getDisplayMetrics().heightPixels - slp.topMargin
-                    - column.getPaddingTop() - title.getMeasuredHeight() - tlp.bottomMargin
+                    - column.getPaddingTop() - line.getMeasuredHeight() - tlp.bottomMargin
                     - bandH - dp(DOCK_BOTTOM_DP);
             if (spacer > 0) column.addView(new View(ctx), new LinearLayout.LayoutParams(1, spacer));
         }
-        column.addView(title, tlp);
+        column.addView(line, tlp);
         dockTitle = title;
+        dockCaption = caption;
 
-        HorizontalScrollView hs = new CardRow(ctx);
+        CardRow hs = new CardRow(ctx);
+        if (more) {
+            hs.peek = Math.round(normalW * DOCK_PEEK) + dp(GAP_DP);
+            // Tiles fade out at an end that has more behind it, rather than being cut there.
+            hs.setHorizontalFadingEdgeEnabled(true);
+            hs.setFadingEdgeLength(dp(28));
+        }
         hs.setHorizontalScrollBarEnabled(false);
         hs.setClipToPadding(false);
         rows.add(hs);
@@ -1575,13 +1775,15 @@ public class HomeGrid implements SettingsPanel.Host {
             dockKeys.add(liveTv.key());
         }
         for (int i = 0; i < apps.size(); i++) {
-            View cell = buildTile(apps.get(i));
+            // Live TV has no artwork of its own.
+            View cell = apps.get(i).banner != null ? buildTile(apps.get(i)) : buildCard(apps.get(i));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(normalW, h);
             if (i > 0 || liveTv != null) lp.leftMargin = dp(GAP_DP);
             dockCellKeys(cell, i == 0 && liveTv == null, i == apps.size() - 1);
             row.addView(cell, lp);
             dockKeys.add(apps.get(i).key());
         }
+        if (dockOnly) downKey = dockKeys.iterator().next();
         hs.addView(row, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -1590,6 +1792,8 @@ public class HomeGrid implements SettingsPanel.Host {
         bg.setCornerRadius(dp(18));
         bg.setColor(DOCK_BAND_COLOR);
         band.setBackground(bg);
+        // A tile's shadow and the tiles that scroll past keep to the band's round corners.
+        band.setClipToOutline(true);
         band.addView(hs, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
@@ -1624,6 +1828,10 @@ public class HomeGrid implements SettingsPanel.Host {
                 ViewGroup row = (ViewGroup) cell.getParent();
                 if (!(row.getParent() instanceof HorizontalScrollView)) return;
                 HorizontalScrollView hs = (HorizontalScrollView) row.getParent();
+                if (hs instanceof CardRow && ((CardRow) hs).peek > 0) {
+                    ((CardRow) hs).bring(cell);
+                    return;
+                }
                 int x = hs.getScrollX();
                 int left = cell.getLeft() - row.getPaddingLeft();
                 int right = cell.getRight() + row.getPaddingRight();
@@ -1707,6 +1915,7 @@ public class HomeGrid implements SettingsPanel.Host {
         if (clock.getParent() instanceof ViewGroup) ((ViewGroup) clock.getParent()).removeView(clock);
         if (dateText.getParent() instanceof ViewGroup) ((ViewGroup) dateText.getParent()).removeView(dateText);
         barGreet = null;
+        barWeather = null;
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         boolean simple = Prefs.simpleMode(ctx);
         // The dock design always has the bar: its clock, date and Settings pill.
@@ -1787,6 +1996,20 @@ public class HomeGrid implements SettingsPanel.Host {
         } else {
             dateText.setVisibility(View.GONE);
         }
+        weatherRule = new View(ctx);
+        weatherRule.setBackgroundColor(0x55FFFFFF);
+        LinearLayout.LayoutParams wrlp = new LinearLayout.LayoutParams(dp(1), dp(30));
+        wrlp.leftMargin = dp(16);
+        wrlp.rightMargin = dp(16);
+        timeRow.addView(weatherRule, wrlp);
+        barWeather = new TextView(ctx);
+        barWeather.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        barWeather.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        barWeather.setSingleLine(true);
+        paintText(barWeather);
+        timeRow.addView(barWeather);
+        updateClock();
+        placeBadge();
         leftCol.addView(timeRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         if (Prefs.greeting(ctx)) {
@@ -1839,9 +2062,7 @@ public class HomeGrid implements SettingsPanel.Host {
             pillsByKey.put(pills.get(i).key(), pill);
             // Nothing above the bar, and no jumping to a tile past either end of it.
             boolean firstPill = i == 0, lastPill = i == pills.size() - 1;
-            stopKeys(pill, android.view.KeyEvent.KEYCODE_DPAD_UP,
-                    firstPill ? android.view.KeyEvent.KEYCODE_DPAD_LEFT : -1,
-                    lastPill ? android.view.KeyEvent.KEYCODE_DPAD_RIGHT : -1);
+            pillKeys(pill, firstPill, lastPill);
             topBar.addView(pill, lp);
         }
         // The page scrolls below the bar, never behind it, and fades out as it nears it. The
@@ -1869,6 +2090,8 @@ public class HomeGrid implements SettingsPanel.Host {
     }
 
     private static final int PILL_H_DP = 40;
+    /** The Settings pill's key; barItem() gives it. */
+    private static final String SETTINGS_PILL = "sc:" + AppModel.SC_SETTINGS;
 
     private AppModel.Item barItem(String action, String label, String icon) {
         AppModel.Item it = new AppModel.Item();
@@ -2214,7 +2437,31 @@ public class HomeGrid implements SettingsPanel.Host {
      * move makes, never plays; the row plays it when the focus actually moved.
      */
     private static final class CardRow extends HorizontalScrollView {
+        /** In a dock that scrolls: how much stays in view past a focused tile. 0 elsewhere. */
+        int peek;
+
         CardRow(Context c) { super(c); }
+
+        // One scroll that ends where the next tile's edge shows. The stock math stops at the
+        // focused tile's own edge, and a second scroll on top of it makes the row jump.
+        @Override protected int computeScrollDeltaToGetChildRectOnScreen(android.graphics.Rect r) {
+            if (peek == 0 || getChildCount() == 0) {
+                return super.computeScrollDeltaToGetChildRectOnScreen(r);
+            }
+            int x = getScrollX(), w = getWidth(), to = x;
+            if (r.right + peek > to + w) to = r.right + peek - w;
+            if (r.left - peek < to) to = r.left - peek;
+            return Math.max(0, Math.min(getChildAt(0).getWidth() - w, to)) - x;
+        }
+
+        /** Scroll at once so this tile is in view, for one put in focus by the app itself. */
+        void bring(View cell) {
+            android.graphics.Rect r = new android.graphics.Rect();
+            cell.getDrawingRect(r);
+            offsetDescendantRectToMyCoords(cell, r);
+            int d = computeScrollDeltaToGetChildRectOnScreen(r);
+            if (d != 0) scrollBy(d, 0);
+        }
 
         @Override public boolean arrowScroll(int direction) {
             View before = findFocus();
@@ -2309,7 +2556,9 @@ public class HomeGrid implements SettingsPanel.Host {
                         setGlow(it.accent);
                         if (dockKeys.contains(it.key())) {
                             keepAtTop();
-                            revealInDock(v);
+                            // A dock that scrolls has brought the tile into view by itself.
+                            if (!dockOnly) revealInDock(v);
+                            if (dockOnly) downKey = it.key();
                             if (dockTitle != null) dockTitle.setText(it.label);
                         }
                     }
@@ -2531,12 +2780,21 @@ public class HomeGrid implements SettingsPanel.Host {
         placeBadge();
     }
 
-    /** Swallow the given D-pad keys on a cell, for the bar's edges and its Up. */
-    private static void stopKeys(View cell, final int... codes) {
-        cell.setOnKeyListener(new View.OnKeyListener() {
+    /**
+     * A bar pill's keys: nothing above the bar or past its ends. Down goes back to the tile
+     * the dock was left on, or to the start of the rows page: the search for the nearest
+     * tile found the one under the pill, which is past the end of a dock that scrolls.
+     */
+    private void pillKeys(View pill, final boolean first, final boolean last) {
+        pill.setOnKeyListener(new View.OnKeyListener() {
             public boolean onKey(View v, int code, android.view.KeyEvent e) {
-                for (int c : codes) if (c == code) return true;
-                return false;
+                if (code == android.view.KeyEvent.KEYCODE_DPAD_UP
+                        || (first && code == android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+                        || (last && code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                    return true;
+                }
+                return code == android.view.KeyEvent.KEYCODE_DPAD_DOWN && dockOnly
+                        && e.getAction() == android.view.KeyEvent.ACTION_DOWN && selectKey(downKey);
             }
         });
     }
@@ -2544,6 +2802,15 @@ public class HomeGrid implements SettingsPanel.Host {
     /** A TV app: full-bleed banner, already rounded in the bitmap. */
     private View buildTile(AppModel.Item it) {
         FrameLayout cell = newCell(it);
+        // A square icon used as a banner is see-through beside the picture: over a photo the
+        // tile had no edges, and its own shadow showed through it as a grey box.
+        if (dock && it.banner != null && Color.alpha(it.banner.getPixel(
+                it.banner.getWidth() / 50, it.banner.getHeight() / 2)) < 0x80) {
+            GradientDrawable card = new GradientDrawable();
+            card.setCornerRadius(dp(8));
+            card.setColor(DOCK_CARD_COLOR);
+            cell.setBackground(card);
+        }
         ImageView img = new ImageView(ctx);
         img.setScaleType(ImageView.ScaleType.FIT_XY);
         img.setImageBitmap(it.banner);
@@ -2568,8 +2835,10 @@ public class HomeGrid implements SettingsPanel.Host {
         // app labels get larger and brighter.
         boolean tvFirst = liveTvFirst();
         if (dock) {
-            card.setColor(look == Backgrounds.PHOTO_LOOK ? 0xA61B1E24 : DOCK_CARD_COLOR);
-            if (look == Backgrounds.PHOTO_LOOK) cell.setOutlineProvider(null);
+            // Among the banners of the TV apps it is as solid as they are.
+            boolean glass = look == Backgrounds.PHOTO_LOOK && !it.guide;
+            card.setColor(glass ? 0xA61B1E24 : DOCK_CARD_COLOR);
+            if (glass) cell.setOutlineProvider(null);
         }
         else if (textTile) card.setColor(tvFirst ? 0xFF2A333D : 0xFF0E5A63);
         else card.setColor(0xFF033058);
@@ -2724,7 +2993,10 @@ public class HomeGrid implements SettingsPanel.Host {
             if (AppModel.SC_MORE.equals(it.cls)) {
                 FireTvSettingsPanel.openAll(ctx, panelHost);
             } else if (AppModel.SC_SETTINGS.equals(it.cls)) {
-                showPanel(SettingsPanel.build(ctx, panelHost));
+                // With the dock alone on the home screen: first the rows, which hold the
+                // Settings tile; pressed again there, Settings itself.
+                if (dockOnly && !rowsPage) openRows();
+                else showPanel(SettingsPanel.build(ctx, panelHost));
             } else {
                 SetupPanel.start(ctx, FireTvSettingsPanel.intentFor(it.cls));
             }
@@ -2733,6 +3005,10 @@ public class HomeGrid implements SettingsPanel.Host {
         if (it.type == AppModel.TYPE_LIVETV) {
             logOpen(it.label);
             try {
+                if (it.guide) {
+                    ctx.startActivity(AppModel.liveGuide(ctx));
+                    return;
+                }
                 Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("livetv://showLiveTVButtonContent/"));
                 i.setComponent(new ComponentName(AppModel.LIVETV_PKG, AppModel.LIVETV_SVC));
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i);

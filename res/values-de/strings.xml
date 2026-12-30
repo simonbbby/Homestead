@@ -67,6 +67,8 @@
   <string name="opt_design_dock">Dock</string>
   <string name="opt_dock_tiles">Kacheln im Dock</string>
   <string name="opt_dock_tiles_help">Wie viele Kacheln das Dock fasst, von 1 bis 8. Je weniger, desto größer.</string>
+  <string name="opt_dock_only">Nur das Dock</string>
+  <string name="opt_dock_only_help">Zeigt auf dem Startbildschirm nur das Dock. „Einstellungen“ oben rechts öffnet dann die anderen Reihen: „Eingänge &amp; System“ mit den Einstellungen von Homestead und „Nicht-TV-Anwendungen“. Bei mehr Apps als Kacheln lässt sich das Dock seitlich scrollen.</string>
 
   <!-- Einstellungen -->
   <string name="set_title">Einstellungen</string>
@@ -306,11 +308,14 @@
   <string name="health_c_pact">PACT-Nutzungserfassung</string>
   <string name="health_c_limit_platform">Werbeverfolgung einschränken (Plattform)</string>
   <string name="health_c_limit_3p">Werbeverfolgung einschränken (Drittanbieter)</string>
+  <string name="health_c_limit_3p_help">Fire OS speichert diesen Schalter, aber auf dem geprüften TV richtet sich nichts danach: Apps verwenden „Werbeverfolgung einschränken (Plattform)“. Einschalten schadet nicht, bringt aber wohl keinen Unterschied.</string>
   <string name="health_saver_hdr">Bildschirmschoner</string>
-  <string name="health_saver_row">In Verwendung</string>
+  <string name="health_saver_row">Bildschirmschoner</string>
   <string name="health_saver_basic">einfache Farben</string>
   <string name="health_saver_default">TV-Standard (von Amazon)</string>
-  <string name="health_saver_default_off">TV-Standard, Paket aus</string>
+  <string name="health_saver_default_off">keiner (der von Amazon ist aus)</string>
+  <string name="health_saver_ambient">stattdessen Ambient Experience</string>
+  <string name="health_ambient_help">Amazons eigener Ruhebildschirm mit Kunst, Fotos und Wetter. Solange er eingeschaltet ist, zeigt Fire OS ihn anstelle des Bildschirmschoners unten. Ist er aus, geht der TV bei Inaktivität in den Standby. Derselbe Schalter wie unter Einstellungen > Display und Töne > Ambient Experience.</string>
   <string name="health_saver_help">Einfache Farben oder der TV-Standard: Amazons Bildschirmschoner, der seine Bildersammlung mit gesponserten Bildern zeigt, oder Ihr eigenes Amazon-Photos-Album, falls Sie eines eingerichtet haben. Drücken, um zwischen beiden zu wechseln. Nicht Teil von „Alle oben genannten anwenden“. Für den Standard muss das Paket von Amazons Bildschirmschoner in der Bereinigung eingeschaltet sein.</string>
   <string name="health_ads_privacy">Werbung &amp; Datenschutz</string>
   <string name="health_apply_all">Alle oben genannten anwenden</string>
@@ -318,21 +323,28 @@
   <string name="health_needs_setup">braucht die Einrichtung</string>
   <string name="health_ro_note">Diese Zeilen sind gerade schreibgeschützt. Eine einzige Berechtigung macht sie alle dauerhaft von der Fernbedienung aus änderbar – siehe „Befehle für einen Computer“ unten.</string>
   <string name="health_adb_note">Über die ADB-Verbindung angewendet. Die Einrichtung erteilt dieser App außerdem WRITE_SECURE_SETTINGS, danach funktionieren diese Zeilen auch bei getrennter Verbindung weiter.</string>
-  <string name="health_packages">Werbe- &amp; Telemetriepakete</string>
+  <string name="health_packages">Pakete auf der Bereinigungsliste</string>
   <string name="health_p_off">Ausgeschaltet</string>
-  <string name="health_p_left">Noch auszuschalten</string>
+  <string name="health_p_left">Werbung &amp; Telemetrie noch auszuschalten</string>
+  <string name="health_p_extras">Optionale Extras noch an</string>
   <string name="health_p_fireos">Von Fire OS geschützt</string>
   <string name="health_p_locked">Aus Sicherheitsgründen eingeschaltet</string>
-  <string name="health_p_choice">Bewusst angelassen (als „Vorsicht“ markiert)</string>
+  <string name="health_p_choice">Angelassen (als „Vorsicht“ markiert)</string>
   <string name="health_open_debloat">Bereinigung öffnen</string>
-  <string name="health_p_all_off">Alles auf der Liste, was Fire OS überhaupt ausschalten lässt, ist aus.</string>
+  <string name="health_p_all_off">Alle Werbe- und Telemetriepakete, die Fire OS überhaupt ausschalten lässt, sind aus.</string>
   <plurals name="health_p_some_left">
-    <item quantity="one">%1$d der gelisteten Pakete lässt sich noch ausschalten. Die Bereinigung kann sie einzeln oder alle auf einmal ausschalten und genauso wieder zurücksetzen. Pakete, die Fire OS verweigert, gelten als geschützt, sobald die Bereinigung sie versucht hat.</item>
-    <item quantity="other">%1$d der gelisteten Pakete lassen sich noch ausschalten. Die Bereinigung kann sie einzeln oder alle auf einmal ausschalten und genauso wieder zurücksetzen. Pakete, die Fire OS verweigert, gelten als geschützt, sobald die Bereinigung sie versucht hat.</item>
+    <item quantity="one">%1$d Werbe- oder Telemetriepaket lässt sich noch ausschalten. Die Bereinigung kann es ausschalten und genauso wieder zurücksetzen. Pakete, die Fire OS verweigert, gelten als geschützt, sobald die Bereinigung sie versucht hat.</item>
+    <item quantity="other">%1$d Werbe- und Telemetriepakete lassen sich noch ausschalten. Die Bereinigung kann sie einzeln oder alle auf einmal ausschalten und genauso wieder zurücksetzen. Pakete, die Fire OS verweigert, gelten als geschützt, sobald die Bereinigung sie versucht hat.</item>
   </plurals>
-  <string name="health_p_protected_note">Einige Telemetriepakete sind von Fire OS geschützt und können von keiner App ausgeschaltet werden, selbst wenn die Datenschutzschalter oben aus sind.</string>
+  <plurals name="health_p_extras_left">
+    <item quantity="one">%1$d optionales Extra ist noch an. Es ist weder Werbung noch Telemetrie: Schalten Sie es in der Bereinigung nur aus, wenn Sie es nicht nutzen.</item>
+    <item quantity="other">%1$d optionale Extras, etwa Einführungen, sind noch an. Sie sind weder Werbung noch Telemetrie: Schalten Sie sie in der Bereinigung nur aus, wenn Sie sie nicht nutzen.</item>
+  </plurals>
+  <string name="health_p_protected_note">Einige Werbe- und Telemetriepakete sind von Fire OS geschützt und können von keiner App ausgeschaltet werden, selbst wenn die Datenschutzschalter oben aus sind.</string>
   <string name="health_resources">Ressourcen</string>
   <string name="health_mem">Freier Arbeitsspeicher</string>
+  <string name="health_swap">Freier Auslagerungsspeicher</string>
+  <string name="health_mem_help">Gemessen beim Öffnen dieser Seite. Zum freien Arbeitsspeicher zählt auch, was Android sofort für eine andere App freigeben kann. Der Auslagerungsspeicher hält den komprimierten Speicher von Apps im Hintergrund: Ist er fast voll, laden Apps beim Wechseln öfter neu.</string>
   <string name="health_storage">Freier Speicher</string>
   <string name="health_x_of_y">%1$s von %2$s</string>
   <string name="health_disabled_total">Auf diesem TV deaktivierte Pakete</string>
@@ -353,6 +365,23 @@
   <string name="db_bulk_caution_note">Alexa und die als „Vorsicht“ markierten Extras: Sprachsuche, Casting, Smart Home und Ähnliches. Jedes entfernt eine Funktion, lesen Sie daher die Zeilen unten, bevor Sie dies verwenden.</string>
   <string name="db_undo">Alles rückgängig machen, was diese App ausgeschaltet hat</string>
   <string name="db_undo_note">Schaltet genau die Pakete wieder ein, die diese App ausgeschaltet hat, und sonst nichts.</string>
+  <string name="db_pick">Aus einer Liste auswählen</string>
+  <string name="db_pick_sub">Ein Häkchen bedeutet: aus. Es ändert sich nichts, bis Sie „Anwenden“ auswählen.</string>
+  <string name="db_pick_note">Ganze Gruppen oder einzelne Einträge ankreuzen und dann alle zusammen anwenden. Entfernen Sie das Häkchen bei etwas Ausgeschaltetem, um es wieder einzuschalten.</string>
+  <string name="db_pick_none">Keine Änderungen zum Anwenden</string>
+  <string name="db_pick_all">Ganze Gruppe</string>
+  <string name="db_pick_all_help">Kreuzt alle Einträge dieser Gruppe an oder entfernt die Häkchen, wenn alle angekreuzt sind. Was Fire OS bereits nicht ausschalten ließ, bleibt außen vor; Sie können es in seiner eigenen Zeile trotzdem ankreuzen.</string>
+  <string name="db_pick_count">%1$d von %2$d angekreuzt</string>
+  <string name="db_pick_will_off">wird ausgeschaltet</string>
+  <string name="db_pick_will_on">wird wieder eingeschaltet</string>
+  <string name="db_pick_refused">an - von Fire OS verweigert</string>
+  <string name="db_pick_done">%1$d von %2$d geändert</string>
+  <string name="db_pick_features">Funktionen, die Sie vielleicht nutzen</string>
+  <string name="db_pick_left_out">Nicht aufgeführt: Pakete, die dieser TV nicht hat, und Amazons Launcher, der auf der Seite „Bereinigung“ seine eigene Zeile hat.</string>
+  <plurals name="db_pick_apply">
+    <item quantity="one">%1$d Änderung anwenden</item>
+    <item quantity="other">%1$d Änderungen anwenden</item>
+  </plurals>
   <string name="db_link_open_setup">ADB-Verbindung – Einrichtung öffnen zum Verbinden</string>
   <string name="db_nothing_undo">nichts rückgängig zu machen</string>
   <string name="db_n_restore">%1$d wiederherzustellen</string>
@@ -505,6 +534,12 @@
   <string name="bg_daily">Täglicher Online-Hintergrund</string>
   <string name="bg_bing">Bing-Bild des Tages</string>
   <string name="bg_bing_help">Zeigt das Bing-Bild des Tages. Homestead sucht beim Öffnen über HTTPS nach einem neuen und behält das letzte, falls der TV offline ist. Ihr eigenes Foto bleibt unverändert.</string>
+  <string name="bg_gphotos">Google-Fotos-Album</string>
+  <string name="bg_gphotos_help">Zeigt die Fotos eines per Link geteilten Albums, jede Minute ein anderes, solange der Startbildschirm offen ist, mit dem Aufnahmedatum. Homestead liest die Seite des Albums über HTTPS von Google und behält die letzten 40 Fotos, falls der TV offline ist.</string>
+  <string name="gp_link">Album-Link</string>
+  <string name="gp_link_help">Öffnen Sie das Album in Google Fotos, wählen Sie „Teilen“ und dann „Link erstellen“ und geben Sie den Link hier ein. Jeder, der den Link hat, kann das Album sehen. Mehrere Links trennen Sie durch ein Leerzeichen.</string>
+  <string name="gp_save">Link speichern</string>
+  <string name="gp_failed">Album nicht lesbar</string>
   <string name="bg_bing_loading">wird geladen …</string>
   <string name="bg_bing_failed">nicht geladen</string>
   <string name="bg_bing_market">Bing-Region</string>

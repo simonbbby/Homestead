@@ -272,6 +272,7 @@ public class HomeWatchService extends Service {
             // Pressed again while the overlay is up: back to the grid. The press starts a new
             // hold, so the handoff moves with it.
             home.closePanels();
+            home.leaveRows();
             if (!home.isPanelOpen()) home.takeStartFocus();
             if (pendingOpen != null) {
                 handler.removeCallbacks(pendingOpen);
@@ -299,6 +300,7 @@ public class HomeWatchService extends Service {
             attached = frame;
             epoch++;
             home.closePanels();
+            home.leaveRows();
             // Settings changed in the activity's grid would otherwise show here only later.
             home.syncOrder();
             home.applyBackground();

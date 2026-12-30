@@ -316,6 +316,7 @@ public class HomeRedirectService extends AccessibilityService {
         // attached overlay as it is.
         if (attached != null && home != null) {
             home.closePanels();
+            home.leaveRows();
             if (!home.isPanelOpen()) home.takeStartFocus();
         }
         attach();
@@ -573,6 +574,7 @@ public class HomeRedirectService extends AccessibilityService {
             attached = home.root;
             epoch++;
             home.closePanels();
+            home.leaveRows();
             // Settings changed in the activity's grid (columns, sections, hidden tiles...)
             // would otherwise show here only after a restart.
             home.syncOrder();

@@ -67,6 +67,8 @@
   <string name="opt_design_dock">Dock</string>
   <string name="opt_dock_tiles">Blocos no dock</string>
   <string name="opt_dock_tiles_help">Quantos blocos cabem no dock, de 1 a 8. Com menos blocos, eles ficam maiores.</string>
+  <string name="opt_dock_only">Só o dock</string>
+  <string name="opt_dock_only_help">Deixa só o dock na tela inicial. Configurações, no canto superior direito, abre então as outras fileiras: Entradas e sistema, onde ficam as configurações do Homestead, e Outros aplicativos. Com mais aplicativos do que blocos, o dock rola para os lados.</string>
 
   <!-- Settings -->
   <string name="set_title">Configurações</string>
@@ -306,11 +308,14 @@
   <string name="health_c_pact">Coleta de uso PACT</string>
   <string name="health_c_limit_platform">Limitar rastreamento de anúncios (plataforma)</string>
   <string name="health_c_limit_3p">Limitar rastreamento de anúncios (terceiros)</string>
+  <string name="health_c_limit_3p_help">O Fire OS guarda este controle, mas na TV em que isto foi verificado nada o usa: os aplicativos seguem \"Limitar rastreamento de anúncios (plataforma)\". Ativar não faz mal, mas não espere diferença.</string>
   <string name="health_saver_hdr">Protetor de tela</string>
-  <string name="health_saver_row">Em uso</string>
+  <string name="health_saver_row">Protetor de tela</string>
   <string name="health_saver_basic">cores básicas</string>
   <string name="health_saver_default">padrão da TV (da Amazon)</string>
-  <string name="health_saver_default_off">padrão da TV, pacote desativado</string>
+  <string name="health_saver_default_off">nenhum (o da Amazon está desativado)</string>
+  <string name="health_saver_ambient">Ambient Experience no lugar</string>
+  <string name="health_ambient_help">A tela de descanso da própria Amazon, com arte, fotos e o clima. Enquanto está ativada, o Fire OS a mostra no lugar do protetor de tela abaixo. Desativada, a TV entra em espera quando fica ociosa. É o mesmo controle de Configurações > Tela e sons > Ambient Experience.</string>
   <string name="health_saver_help">Cores básicas, ou o padrão da TV: o protetor de tela da Amazon, que mostra a coleção de imagens dela com imagens patrocinadas, ou o seu próprio álbum do Amazon Fotos, se você tiver configurado um. Pressione para alternar entre os dois. Não faz parte de \"Aplicar tudo acima\". O padrão precisa do pacote do protetor de tela da Amazon ativado no Debloat.</string>
   <string name="health_ads_privacy">Anúncios e privacidade</string>
   <string name="health_apply_all">Aplicar tudo acima</string>
@@ -318,21 +323,28 @@
   <string name="health_needs_setup">precisa da Configuração</string>
   <string name="health_ro_note">Estas linhas estão somente leitura agora. Uma permissão torna todas elas alteráveis pelo controle remoto, para sempre - veja \"Comandos para um computador\" abaixo.</string>
   <string name="health_adb_note">Aplicado pela conexão ADB. A Configuração também concede a este aplicativo WRITE_SECURE_SETTINGS; depois disso, estas linhas continuam funcionando com a conexão desligada.</string>
-  <string name="health_packages">Pacotes de anúncios e telemetria</string>
+  <string name="health_packages">Pacotes da lista do Debloat</string>
   <string name="health_p_off">Desativados</string>
-  <string name="health_p_left">Ainda por desativar</string>
+  <string name="health_p_left">Anúncios e telemetria por desativar</string>
+  <string name="health_p_extras">Extras opcionais ainda ativados</string>
   <string name="health_p_fireos">Protegidos pelo Fire OS</string>
   <string name="health_p_locked">Mantidos ativados por segurança</string>
-  <string name="health_p_choice">Deixados ativados por escolha (marcados com cuidado)</string>
+  <string name="health_p_choice">Deixados ativados (marcados com cuidado)</string>
   <string name="health_open_debloat">Abrir o Debloat</string>
-  <string name="health_p_all_off">Tudo o que está na lista e que o Fire OS deixa um aplicativo desativar está desativado.</string>
+  <string name="health_p_all_off">Todos os pacotes de anúncios e telemetria que o Fire OS deixa um aplicativo desativar estão desativados.</string>
   <plurals name="health_p_some_left">
-    <item quantity="one">%1$d dos pacotes listados ainda pode ser desativado. O Debloat pode desativá-los um de cada vez ou todos de uma vez, e reativá-los do mesmo jeito. Os pacotes que o Fire OS recusa são contados como protegidos depois que o Debloat tenta desativá-los.</item>
-    <item quantity="other">%1$d dos pacotes listados ainda podem ser desativados. O Debloat pode desativá-los um de cada vez ou todos de uma vez, e reativá-los do mesmo jeito. Os pacotes que o Fire OS recusa são contados como protegidos depois que o Debloat tenta desativá-los.</item>
+    <item quantity="one">%1$d pacote de anúncios ou telemetria ainda pode ser desativado. O Debloat pode desativá-lo, e reativá-lo do mesmo jeito. Os pacotes que o Fire OS recusa são contados como protegidos depois que o Debloat tenta desativá-los.</item>
+    <item quantity="other">%1$d pacotes de anúncios e telemetria ainda podem ser desativados. O Debloat pode desativá-los um de cada vez ou todos de uma vez, e reativá-los do mesmo jeito. Os pacotes que o Fire OS recusa são contados como protegidos depois que o Debloat tenta desativá-los.</item>
   </plurals>
-  <string name="health_p_protected_note">Alguns pacotes de telemetria são protegidos pelo Fire OS e nenhum aplicativo consegue desativá-los, mesmo com os controles de privacidade acima desligados.</string>
+  <plurals name="health_p_extras_left">
+    <item quantity="one">%1$d extra opcional ainda está ativado. Não é anúncio nem telemetria: desative-o no Debloat só se você não o usa.</item>
+    <item quantity="other">%1$d extras opcionais, como tutoriais, ainda estão ativados. Não são anúncios nem telemetria: desative-os no Debloat só se você não os usa.</item>
+  </plurals>
+  <string name="health_p_protected_note">Alguns pacotes de anúncios e telemetria são protegidos pelo Fire OS e nenhum aplicativo consegue desativá-los, mesmo com os controles de privacidade acima desligados.</string>
   <string name="health_resources">Recursos</string>
   <string name="health_mem">Memória livre</string>
+  <string name="health_swap">Memória de troca livre</string>
+  <string name="health_mem_help">Medido ao abrir esta página. A memória livre inclui a que o Android pode liberar na hora para outro aplicativo. A memória de troca guarda, comprimida, a dos aplicativos em segundo plano: quando está quase cheia, os aplicativos recarregam mais vezes ao alternar entre eles.</string>
   <string name="health_storage">Armazenamento livre</string>
   <string name="health_x_of_y">%1$s de %2$s</string>
   <string name="health_disabled_total">Pacotes desativados nesta TV</string>
@@ -353,6 +365,23 @@
   <string name="db_bulk_caution_note">A Alexa e os Extras marcados com cuidado: busca por voz, transmissão, casa inteligente e similares. Cada um remove um recurso, então leia as linhas abaixo antes de usar isto.</string>
   <string name="db_undo">Desfazer tudo o que este aplicativo desativou</string>
   <string name="db_undo_note">Reativa exatamente os pacotes que este aplicativo desativou, e nada mais.</string>
+  <string name="db_pick">Escolher em uma lista</string>
+  <string name="db_pick_sub">Uma marca significa desativado. Nada muda até você selecionar Aplicar.</string>
+  <string name="db_pick_note">Marque grupos inteiros ou itens avulsos e aplique tudo de uma vez. Desmarque algo que está desativado para reativá-lo.</string>
+  <string name="db_pick_none">Nenhuma alteração para aplicar</string>
+  <string name="db_pick_all">Grupo inteiro</string>
+  <string name="db_pick_all_help">Marca todos os itens deste grupo, ou desmarca se todos já estiverem marcados. O que o Fire OS já se recusou a desativar fica de fora; você ainda pode marcá-lo na própria linha.</string>
+  <string name="db_pick_count">%1$d de %2$d marcados</string>
+  <string name="db_pick_will_off">será desativado</string>
+  <string name="db_pick_will_on">será reativado</string>
+  <string name="db_pick_refused">ativado - recusado pelo Fire OS</string>
+  <string name="db_pick_done">%1$d de %2$d alterados</string>
+  <string name="db_pick_features">Recursos que você talvez use</string>
+  <string name="db_pick_left_out">Não aparecem aqui os pacotes que esta TV não tem nem a tela inicial da Amazon, que tem a própria linha na página Debloat.</string>
+  <plurals name="db_pick_apply">
+    <item quantity="one">Aplicar %1$d alteração</item>
+    <item quantity="other">Aplicar %1$d alterações</item>
+  </plurals>
   <string name="db_link_open_setup">Conexão ADB - abra a Configuração para conectar</string>
   <string name="db_nothing_undo">nada para desfazer</string>
   <string name="db_n_restore">%1$d para restaurar</string>
@@ -505,6 +534,12 @@
   <string name="bg_daily">Papel de parede online diário</string>
   <string name="bg_bing">Imagem do dia do Bing</string>
   <string name="bg_bing_help">Mostra a imagem do dia do Bing. O Homestead procura uma nova quando abre, por HTTPS, e guarda a última para quando a TV estiver sem internet. A sua própria foto não é alterada.</string>
+  <string name="bg_gphotos">Álbum do Google Fotos</string>
+  <string name="bg_gphotos_help">Mostra as fotos de um álbum compartilhado por link, outra a cada minuto enquanto a tela inicial está aberta, com a data em que cada uma foi tirada. O Homestead lê a página do álbum no Google, por HTTPS, e guarda as últimas 40 fotos para quando a TV estiver sem internet.</string>
+  <string name="gp_link">Link do álbum</string>
+  <string name="gp_link_help">No Google Fotos, abra o álbum, escolha Compartilhar e depois Criar link, e digite esse link aqui. Qualquer pessoa com o link pode ver o álbum. Para vários álbuns, separe os links com um espaço.</string>
+  <string name="gp_save">Salvar link</string>
+  <string name="gp_failed">não foi possível ler o álbum</string>
   <string name="bg_bing_loading">baixando…</string>
   <string name="bg_bing_failed">o download falhou</string>
   <string name="bg_bing_market">Região do Bing</string>

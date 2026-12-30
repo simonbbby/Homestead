@@ -44,6 +44,14 @@ public final class UpdateChecker {
     /** owner/repo. One line to change if distribution moves to a dedicated releases repo. */
     static final String REPO = "Sarg338/Homestead";
 
+    /**
+     * Off in this personal build: it is signed with its own key, so the releases in REPO
+     * could never install over it. While false, nothing contacts GitHub and Settings has no
+     * "Check for updates" row. To switch it back on, point REPO at a repository whose
+     * releases are signed with this build's key.
+     */
+    static final boolean ENABLED = false;
+
     private static final String API =
             "https://api.github.com/repos/" + REPO + "/releases/latest";
 
@@ -94,6 +102,7 @@ public final class UpdateChecker {
      * back with null, null); force=true is the manual action and always hits the network.
      */
     public static void check(final Context c, final boolean force, final Callback cb) {
+        if (!ENABLED) { post(cb, null, null); return; }
         if (!force && !dueForCheck(c)) { post(cb, null, null); return; }
         final Context app = c.getApplicationContext();
         new Thread(new Runnable() {
