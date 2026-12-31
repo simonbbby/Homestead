@@ -9,6 +9,10 @@
   <string name="home_restore_hint_many">%1$s ont été réactivés. Appuyez sur OK pour les désactiver à nouveau</string>
   <string name="home_restore_failed">Impossible de joindre la TV. Ouvrez l\'installation pour vous connecter</string>
   <string name="home_restore_refused">Fire OS a laissé %1$s activé</string>
+  <string name="home_restart">La vidéo ne fonctionne plus</string>
+  <string name="home_restart_hint">Le décodeur vidéo a planté, plus aucune application ne lit de vidéo. Appuyez sur OK pour redémarrer Fire TV, environ une minute</string>
+  <string name="home_restarting">Redémarrage…</string>
+  <string name="home_restart_by_hand">Impossible de redémarrer d\'ici. Choisissez Redémarrer sur cette page</string>
   <string name="home_connecting">Connexion à la TV…</string>
   <string name="home_sec_settings">Paramètres Fire TV</string>
   <!-- Raccourcis vers les Paramètres Fire TV : le nom sur une tuile, et le plus court sur une pastille de la barre du haut. -->

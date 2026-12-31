@@ -116,6 +116,12 @@ public class HomeWatchService extends Service {
     private final Messenger fromWatcher = new Messenger(new Handler(Looper.getMainLooper()) {
         public void handleMessage(Message m) {
             if (m.what == HomeKeyWatcher.MSG_HOME) onHomeKey(m.arg1);
+            else if (m.what == HomeKeyWatcher.MSG_DECODER && AppModel.noteDecoderCrash()) {
+                AppModel.reload(HomeWatchService.this);
+                if (home != null) home.rebuild();
+                MainActivity a = (liveActivity == null) ? null : liveActivity.get();
+                if (a != null) a.rebuildGrid();
+            }
         }
     });
 

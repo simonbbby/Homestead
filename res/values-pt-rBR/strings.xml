@@ -11,6 +11,10 @@
   <string name="home_restore_hint_many">%1$s foram reativados. Pressione OK para desativá-los de novo</string>
   <string name="home_restore_failed">Não foi possível acessar a TV. Abra a Configuração para conectar</string>
   <string name="home_restore_refused">O Fire OS manteve %1$s ativado</string>
+  <string name="home_restart">O vídeo parou de funcionar</string>
+  <string name="home_restart_hint">O decodificador de vídeo falhou e nenhum app reproduz nada. Pressione OK para reiniciar o Fire TV, cerca de um minuto</string>
+  <string name="home_restarting">Reiniciando…</string>
+  <string name="home_restart_by_hand">Não foi possível reiniciar daqui. Escolha Reiniciar nesta página</string>
   <string name="home_connecting">Conectando à TV...</string>
   <string name="home_sec_settings">Configurações do Fire TV</string>
   <!-- Fire TV settings shortcuts: the name on a tile, and the shorter one on a top-bar pill. -->

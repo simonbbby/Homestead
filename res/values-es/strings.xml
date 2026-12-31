@@ -10,6 +10,10 @@
     <string name="home_restore_hint_many">%1$s se han vuelto a activar. Pulsa OK para desactivarlos de nuevo</string>
     <string name="home_restore_failed">No se ha podido conectar con el televisor. Abre Configuración para conectarte</string>
     <string name="home_restore_refused">Fire OS ha mantenido %1$s activado</string>
+    <string name="home_restart">El vídeo ha dejado de funcionar</string>
+    <string name="home_restart_hint">El decodificador de vídeo ha fallado y ninguna app reproduce nada. Pulsa OK para reiniciar Fire TV, un minuto más o menos</string>
+    <string name="home_restarting">Reiniciando…</string>
+    <string name="home_restart_by_hand">No se ha podido reiniciar desde aquí. Elige Reiniciar en esta página</string>
     <string name="home_connecting">Conectando con el televisor...</string>
     <string name="home_sec_settings">Ajustes de Fire TV</string>
     <string name="home_sc_network">Red</string>

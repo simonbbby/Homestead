@@ -259,6 +259,9 @@ public class HomeRedirectService extends AccessibilityService {
     private final Messenger fromWatcher = new Messenger(new Handler(Looper.getMainLooper()) {
         public void handleMessage(Message m) {
             if (m.what == HomeKeyWatcher.MSG_HOME) onHomeKey(m.arg1);
+            else if (m.what == HomeKeyWatcher.MSG_DECODER && AppModel.noteDecoderCrash()) {
+                reloadGrids();
+            }
         }
     });
 
@@ -392,10 +395,7 @@ public class HomeRedirectService extends AccessibilityService {
                 return;
             }
             Log.i(TAG, "package change " + changed + ", reloading model once");
-            AppModel.reload(HomeRedirectService.this);
-            if (home != null) home.rebuild();
-            MainActivity a = (liveActivity == null) ? null : liveActivity.get();
-            if (a != null) a.rebuildGrid();
+            reloadGrids();
         }
     };
 
@@ -505,6 +505,11 @@ public class HomeRedirectService extends AccessibilityService {
     /** What is still on after the unattended pass is for the restore tile to offer. */
     private void finishBootMaintenance() {
         AppModel.setAutoFixPending(false);
+        reloadGrids();
+    }
+
+    /** Read the model again and draw it in both grids. */
+    private void reloadGrids() {
         AppModel.reload(this);
         if (home != null) home.rebuild();
         MainActivity a = (liveActivity == null) ? null : liveActivity.get();

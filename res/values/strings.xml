@@ -11,6 +11,10 @@
   <string name="home_restore_hint_many">%1$s were switched back on. Press OK to switch them off again</string>
   <string name="home_restore_failed">Could not reach the TV. Open Setup to connect</string>
   <string name="home_restore_refused">Fire OS kept %1$s on</string>
+  <string name="home_restart">Video has stopped working</string>
+  <string name="home_restart_hint">The video decoder crashed, so nothing plays in any app. Press OK to restart Fire TV, about a minute</string>
+  <string name="home_restarting">Restarting…</string>
+  <string name="home_restart_by_hand">Could not restart it from here. Choose Restart on this page</string>
   <string name="home_connecting">Connecting to the TV...</string>
   <string name="home_sec_settings">Fire TV settings</string>
   <!-- Fire TV settings shortcuts: the name on a tile, and the shorter one on a top-bar pill. -->

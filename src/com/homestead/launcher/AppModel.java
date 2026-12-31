@@ -70,12 +70,15 @@ public final class AppModel {
      * scId its id in FireTvSettingsPanel.SCREENS (null for the top bar's own pills).
      */
     public static final int TYPE_SHORTCUT = 7;
+    /** Offers to restart the TV once its video decoder has crashed. */
+    public static final int TYPE_RESTART = 8;
 
     static final String LIVETV_PKG = "com.amazon.tv.livetv";
     static final String LIVETV_SVC = "com.amazon.tv.livetv.TuneService";
     /** Item.key() of the Live TV tile; also how it is stored when hidden. */
     static final String LIVETV_KEY = "sys:livetv";
     static final String RESTORE_KEY = "sys:restore";
+    static final String RESTART_KEY = "sys:restart";
     /** Shortcut actions that are not an Amazon settings screen: the top bar's own two pills. */
     static final String SC_MORE = "homestead:more";
     static final String SC_SETTINGS = "homestead:settings";
@@ -141,6 +144,7 @@ public final class AppModel {
             if (type == TYPE_INPUT) return "in:" + inputId;
             if (type == TYPE_LIVETV) return LIVETV_KEY;
             if (type == TYPE_RESTORE) return RESTORE_KEY;
+            if (type == TYPE_RESTART) return RESTART_KEY;
             if (type == TYPE_SHORTCUT) return "sc:" + cls;
             if (type == TYPE_AMAZON_HOME) return "amz";
             if (type == TYPE_SETTINGS) return "sys:settings";
@@ -180,7 +184,7 @@ public final class AppModel {
                 if (restorePopupLive()) out.add(it);
                 continue;
             }
-            if (it.type == TYPE_SETTINGS || it.type == TYPE_HEALTH) {
+            if (it.type == TYPE_SETTINGS || it.type == TYPE_HEALTH || it.type == TYPE_RESTART) {
                 out.add(it);
                 continue;
             }
@@ -221,6 +225,13 @@ public final class AppModel {
         String sig = signature(c);
         metrics(c);
         ITEMS.clear();
+
+        if (decoderCrashed) {
+            Item restart = new Item();
+            restart.type = TYPE_RESTART;
+            restart.label = c.getString(R.string.home_restart);
+            ITEMS.add(restart);
+        }
 
         List<String> rev = reverted(c);
         notePopup(rev.isEmpty() ? null : rev.toString());
@@ -383,6 +394,19 @@ public final class AppModel {
     private static volatile boolean autoFixPending = false;
 
     static void setAutoFixPending(boolean pending) { autoFixPending = pending; }
+
+    /**
+     * The video decoder has crashed, as HomeKeyWatcher found in the log. Nothing plays until
+     * the TV restarts, which also clears this: it is kept in memory only.
+     */
+    private static boolean decoderCrashed;
+
+    /** @return true if this is news; the model then needs a reload. */
+    static boolean noteDecoderCrash() {
+        boolean news = !decoderCrashed;
+        decoderCrashed = true;
+        return news;
+    }
 
     /** How long the restore tile stays up once it is on screen, before it slides out. */
     static final long RESTORE_SHOW_MS = 10000L;
@@ -881,12 +905,13 @@ public final class AppModel {
             private int group(Item it) {
                 int t = it.type;
                 if (it.guide) return 3;
-                if (t == TYPE_RESTORE) return 0;
+                if (t == TYPE_RESTORE || t == TYPE_RESTART) return 0;
                 if (t == TYPE_SHORTCUT) return 2;
                 if (t == TYPE_APP) return 3;
                 return 1;
             }
             private int rank(int t) {
+                if (t == TYPE_RESTART) return -2;
                 if (t == TYPE_RESTORE) return -1;
                 if (t == TYPE_LIVETV) return 0;
                 if (t == TYPE_INPUT) return 1;

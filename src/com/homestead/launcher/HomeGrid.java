@@ -785,6 +785,11 @@ public class HomeGrid implements SettingsPanel.Host {
     /** Focus for a fresh Home press: Live TV when it comes first, else as takeFocus(). */
     public void takeStartFocus() {
         stopMoving();
+        // Nothing will play until the TV restarts, so the offer to do that comes first.
+        if (selectKey(AppModel.RESTART_KEY)) {
+            scroll.scrollTo(0, 0);
+            return;
+        }
         // The restore tile is the one thing worth seeing before anything else.
         if (AppModel.restorePopupLive() && selectKey(AppModel.RESTORE_KEY)) {
             scroll.scrollTo(0, 0);
@@ -870,7 +875,8 @@ public class HomeGrid implements SettingsPanel.Host {
      */
     private static boolean hideable(AppModel.Item it) {
         return it.type != AppModel.TYPE_SETTINGS && it.type != AppModel.TYPE_HEALTH
-                && it.type != AppModel.TYPE_RESTORE && it.type != AppModel.TYPE_SHORTCUT;
+                && it.type != AppModel.TYPE_RESTORE && it.type != AppModel.TYPE_SHORTCUT
+                && it.type != AppModel.TYPE_RESTART;
     }
 
     /** The model's item with this key, hidden or not; null if it has gone. */
@@ -887,7 +893,8 @@ public class HomeGrid implements SettingsPanel.Host {
 
     /**
      * Menu or a held Select on a tile: a small sheet to pin it to the front of its row, move
-     * it, or hide it. Not in Simple mode, not for the bar's pills, nor for the restore tile.
+     * it, or hide it. Not in Simple mode, not for the bar's pills, nor for the restore and
+     * restart tiles.
      * @return true if the sheet opened.
      */
     private boolean showTileMenu() {
@@ -895,7 +902,8 @@ public class HomeGrid implements SettingsPanel.Host {
             return false;
         }
         final AppModel.Item it = itemFor(focusedKey);
-        if (it == null || it.type == AppModel.TYPE_RESTORE || !cellsByKey.containsKey(focusedKey)) {
+        if (it == null || it.type == AppModel.TYPE_RESTORE || it.type == AppModel.TYPE_RESTART
+                || !cellsByKey.containsKey(focusedKey)) {
             return false;
         }
         final String key = it.key();
@@ -1044,7 +1052,7 @@ public class HomeGrid implements SettingsPanel.Host {
      * one row is on). A tile only ever trades places within its row.
      */
     private int rowOf(AppModel.Item it) {
-        if (it.type == AppModel.TYPE_RESTORE) return 0;
+        if (it.type == AppModel.TYPE_RESTORE || it.type == AppModel.TYPE_RESTART) return 0;
         if (it.type == AppModel.TYPE_SHORTCUT) return 2;
         if (it.guide) return 3;
         if (it.type != AppModel.TYPE_APP) return 1;
@@ -1489,6 +1497,7 @@ public class HomeGrid implements SettingsPanel.Host {
         boolean tvFirst = liveTvFirst();
         AppModel.Item liveTv = null;
         AppModel.Item restore = null;
+        AppModel.Item restart = null;
         topTile = null;
 
         // Apps in one row: the other apps join the TV apps' grid, as the wide tiles AppModel
@@ -1501,6 +1510,8 @@ public class HomeGrid implements SettingsPanel.Host {
             if (it.type == AppModel.TYPE_RESTORE) {
                 restoreShown = true;
                 restore = it;
+            } else if (it.type == AppModel.TYPE_RESTART) {
+                restart = it;
             } else if (it.type == AppModel.TYPE_SHORTCUT) {
                 shortcuts.add(it);
             } else if (barShown && !Prefs.simpleMode(ctx) && !dockOnly
@@ -1557,7 +1568,7 @@ public class HomeGrid implements SettingsPanel.Host {
             return;
         }
         if (dock) {
-            addDockLayout(restore, liveTv, tv, inputs, shortcuts, nonTv);
+            addDockLayout(restart, restore, liveTv, tv, inputs, shortcuts, nonTv);
             return;
         }
 
@@ -1566,6 +1577,7 @@ public class HomeGrid implements SettingsPanel.Host {
         String tvTitle = ctx.getString(oneRow ? R.string.home_sec_apps : R.string.home_sec_tv);
         String shortcutsTitle = ctx.getString(R.string.home_sec_settings);
         boolean first = true;
+        if (restart != null) { addRestartTile(restart); first = false; }
         if (restore != null) { addRestoreTile(restore); first = false; }
         if (liveTv != null)  { addLiveTvTile(liveTv); first = false; }
         // The rows in the order chosen in Settings; an empty or switched-off one is skipped.
@@ -1599,13 +1611,16 @@ public class HomeGrid implements SettingsPanel.Host {
      * else (inputs, shortcuts placed as a row, the remaining TV apps, non-TV apps) in the
      * row order chosen in Settings, no headers.
      */
-    private void addDockLayout(AppModel.Item restore, AppModel.Item liveTv, List<AppModel.Item> tv,
-                               List<AppModel.Item> inputs, List<AppModel.Item> shortcuts,
-                               List<AppModel.Item> nonTv) {
+    private void addDockLayout(AppModel.Item restart, AppModel.Item restore, AppModel.Item liveTv,
+                               List<AppModel.Item> tv, List<AppModel.Item> inputs,
+                               List<AppModel.Item> shortcuts, List<AppModel.Item> nonTv) {
+        // The restart tile stays, so the dock keeps its place under it; it moves up for the
+        // restore tile, which leaves again by itself.
+        int above = restart != null ? addRestartTile(restart) : 0;
         if (restore != null) addRestoreTile(restore);
         // Alone on the screen, the dock holds every TV app and scrolls.
         int n = dockOnly ? tv.size() : Math.min(dockCount(liveTv != null), tv.size());
-        if (liveTv != null || n > 0) addDock(liveTv, tv.subList(0, n), restore == null);
+        if (liveTv != null || n > 0) addDock(liveTv, tv.subList(0, n), restore == null, above);
         if (dockOnly) return;
         List<AppModel.Item> grid = new ArrayList<AppModel.Item>();
         List<String> order = Prefs.rowOrder(ctx);
@@ -1689,8 +1704,11 @@ public class HomeGrid implements SettingsPanel.Host {
         return Math.max(dp(DOCK_PAD_DP), Math.round(widest * (DOCK_FOCUS_SCALE - 1f) / 2f) + dp(6));
     }
 
-    /** The translucent band and its title line; pinned to the bottom when pin is set. */
-    private void addDock(AppModel.Item liveTv, List<AppModel.Item> apps, boolean pin) {
+    /**
+     * The translucent band and its title line; pinned to the bottom when pin is set, above
+     * being the height already taken over it.
+     */
+    private void addDock(AppModel.Item liveTv, List<AppModel.Item> apps, boolean pin, int above) {
         TextView title = new TextView(ctx);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -1745,7 +1763,7 @@ public class HomeGrid implements SettingsPanel.Host {
             FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) scroll.getLayoutParams();
             int spacer = ctx.getResources().getDisplayMetrics().heightPixels - slp.topMargin
                     - column.getPaddingTop() - line.getMeasuredHeight() - tlp.bottomMargin
-                    - bandH - dp(DOCK_BOTTOM_DP);
+                    - bandH - dp(DOCK_BOTTOM_DP) - above;
             if (spacer > 0) column.addView(new View(ctx), new LinearLayout.LayoutParams(1, spacer));
         }
         column.addView(line, tlp);
@@ -2178,42 +2196,11 @@ public class HomeGrid implements SettingsPanel.Host {
 
     /** The system undid something Debloat had switched off: one amber tile above everything. */
     private void addRestoreTile(AppModel.Item it) {
-        FrameLayout cell = newCell(it);
-        topTile = cell;
-        stopAt(cell, true, true);
-        GradientDrawable card = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[] { 0xFF9A6A12, 0xFF4A3208 });
-        card.setCornerRadius(dp(8));
-        cell.setBackground(card);
-
-        LinearLayout text = new LinearLayout(ctx);
-        text.setOrientation(LinearLayout.VERTICAL);
-        text.setGravity(Gravity.CENTER_VERTICAL);
-        text.setPadding(dp(24), dp(12), dp(24), dp(12));
-
-        TextView title = new TextView(ctx);
-        title.setText(it.label);
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        text.addView(title);
-
         List<String> pkgs = AppModel.reverted(ctx);
-        TextView hint = new TextView(ctx);
-        hint.setText(ctx.getString(pkgs.size() == 1 ? R.string.home_restore_hint_one
-                : R.string.home_restore_hint_many, revertedNames(ctx, pkgs)));
-        hint.setTextColor(0xE6FFFFFF);
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        hint.setMaxLines(2);
-        hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        text.addView(hint);
-
-        // Two lines of hint do not fit a banner cell's height at every density, so the tile
-        // grows to its text and is never shorter than a cell.
-        cell.setMinimumHeight(AppModel.cellH(ctx));
-        cell.addView(text, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_VERTICAL));
+        FrameLayout cell = noticeCell(it, 0xFF9A6A12, 0xFF4A3208,
+                ctx.getString(pkgs.size() == 1 ? R.string.home_restore_hint_one
+                        : R.string.home_restore_hint_many, revertedNames(ctx, pkgs)));
+        stopAt(cell, true, true);
 
         // The clock starts when a window really shows the tile, scrolled into view: the
         // activity's window can be built while it is in the background, and the page can
@@ -2248,10 +2235,78 @@ public class HomeGrid implements SettingsPanel.Host {
         slot.addView(cell, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         restoreSlot = slot;
+        column.addView(slot, noticeParams());
+    }
+
+    /**
+     * The video decoder has crashed: one red tile above everything, there until the TV has
+     * restarted. @return the height it takes.
+     */
+    private int addRestartTile(AppModel.Item it) {
+        final FrameLayout cell = noticeCell(it, 0xFFA83232, 0xFF4F1414,
+                ctx.getString(R.string.home_restart_hint));
+        cell.setOnKeyListener(new View.OnKeyListener() {
+            public boolean onKey(View v, int code, android.view.KeyEvent e) {
+                if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                        || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+                if (e.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+                // Back to the tile the dock was left on, as from the bar (pillKeys()).
+                if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) return selectKey(downKey);
+                if (code != android.view.KeyEvent.KEYCODE_DPAD_UP) return false;
+                View pill = nearestPill(v);
+                return pill != null && pill.requestFocus();
+            }
+        });
+        LinearLayout.LayoutParams lp = noticeParams();
+        cell.measure(View.MeasureSpec.makeMeasureSpec(lp.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        column.addView(cell, lp);
+        return cell.getMeasuredHeight() + lp.bottomMargin;
+    }
+
+    private LinearLayout.LayoutParams noticeParams() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 AppModel.cellW(ctx) * 3 + dp(GAP_DP) * 2, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(GAP_DP);
-        column.addView(slot, lp);
+        return lp;
+    }
+
+    /** A wide tile with something to say: the item's label, and what OK does. */
+    private FrameLayout noticeCell(AppModel.Item it, int from, int to, String says) {
+        FrameLayout cell = newCell(it);
+        if (topTile == null) topTile = cell;
+        GradientDrawable card = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] { from, to });
+        card.setCornerRadius(dp(8));
+        cell.setBackground(card);
+
+        LinearLayout text = new LinearLayout(ctx);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.setGravity(Gravity.CENTER_VERTICAL);
+        text.setPadding(dp(24), dp(12), dp(24), dp(12));
+
+        TextView title = new TextView(ctx);
+        title.setText(it.label);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.addView(title);
+
+        TextView hint = new TextView(ctx);
+        hint.setText(says);
+        hint.setTextColor(0xE6FFFFFF);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        hint.setMaxLines(2);
+        hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        text.addView(hint);
+
+        // Two lines of hint do not fit a banner cell's height at every density, so the tile
+        // grows to its text and is never shorter than a cell.
+        cell.setMinimumHeight(AppModel.cellH(ctx));
+        cell.addView(text, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_VERTICAL));
+        return cell;
     }
 
     /** The tile is on screen here: start the shared clock if this is the first sight, and
@@ -2346,6 +2401,28 @@ public class HomeGrid implements SettingsPanel.Host {
         if (n == 2) return c.getString(R.string.home_names_two, a, b);
         if (n == 3) return c.getString(R.string.home_names_three, a, b, Debloat.titleOf(c, pkgs.get(2)));
         return c.getString(R.string.home_names_more, a, b, n - 2);
+    }
+
+    /**
+     * Restart the TV over the debugging connection. The proper restart comes first, as it
+     * lets Fire OS save what has just changed; a plain one follows if that did nothing. In
+     * the background and deaf to the connection closing, so the answer comes at once.
+     * Without a connection, the page of Amazon's settings that has Restart opens instead.
+     */
+    private void restartTv() {
+        Toast.makeText(ctx, R.string.home_restarting, Toast.LENGTH_LONG).show();
+        if (!AdbBridge.canRun(ctx)) { restartByHand(); return; }
+        AdbBridge.runRetry(new String[] { "(trap '' HUP; svc power reboot; sleep 20; reboot)"
+                + " </dev/null >/dev/null 2>&1 &" }, new AdbBridge.Callback() {
+            public void onDone(boolean ok, String out) {
+                if (!AdbBridge.ran(out)) restartByHand();
+            }
+        });
+    }
+
+    private void restartByHand() {
+        Toast.makeText(ctx, R.string.home_restart_by_hand, Toast.LENGTH_LONG).show();
+        SetupPanel.start(ctx, FireTvSettingsPanel.intentFor(FireTvSettingsPanel.DEVICE));
     }
 
     /** Switch off again whatever the system switched back on; open Setup if there is no link. */
@@ -2593,6 +2670,8 @@ public class HomeGrid implements SettingsPanel.Host {
      */
     private boolean opensPanel(AppModel.Item it) {
         if (it.type == AppModel.TYPE_SETTINGS || it.type == AppModel.TYPE_HEALTH) return true;
+        // Opens none, but nothing takes over from the home screen until the TV goes down.
+        if (it.type == AppModel.TYPE_RESTART) return true;
         if (it.type != AppModel.TYPE_SHORTCUT) return false;
         if (AppModel.SC_SETTINGS.equals(it.cls)) return true;
         return AppModel.SC_MORE.equals(it.cls) && !AppModel.amazonLauncherOn(ctx);
@@ -2712,8 +2791,9 @@ public class HomeGrid implements SettingsPanel.Host {
 
     /**
      * A dock tile's keys: Left and Right stop at the band's ends, as stopAt() does, and Up
-     * goes to the nearest pill in the top bar. The focus search only found the bar from the
-     * tiles under the pills, so Up from the left of the dock went nowhere.
+     * goes to the restart tile if it is there, or to the nearest pill in the top bar. The
+     * focus search only found the bar from the tiles under the pills, so Up from the left of
+     * the dock went nowhere.
      */
     private void dockCellKeys(View cell, final boolean first, final boolean last) {
         cell.setOnKeyListener(new View.OnKeyListener() {
@@ -2726,6 +2806,7 @@ public class HomeGrid implements SettingsPanel.Host {
                         || e.getAction() != android.view.KeyEvent.ACTION_DOWN) {
                     return false;
                 }
+                if (selectKey(AppModel.RESTART_KEY)) return true;
                 View pill = nearestPill(v);
                 return pill != null && pill.requestFocus();
             }
@@ -2986,6 +3067,11 @@ public class HomeGrid implements SettingsPanel.Host {
         }
         if (it.type == AppModel.TYPE_RESTORE) {
             restoreReverted();
+            return;
+        }
+        if (it.type == AppModel.TYPE_RESTART) {
+            logOpen(it.label);
+            restartTv();
             return;
         }
         if (it.type == AppModel.TYPE_SHORTCUT) {

@@ -39,6 +39,9 @@ import java.io.InputStreamReader;
  * grant starts a fresh one that can read the log straight away. Only ActivityManager and
  * ActivityTaskManager lines from the system buffer are read, and nothing is kept.
  *
+ * It also reads the crash buffer, for one crash only: that of the TV's video decoder, after
+ * which nothing plays until the TV restarts (see decoderCrash()).
+ *
  * Any app can write a line with any tag to any log buffer, so the text of a line proves
  * nothing. What it cannot fake is the uid the log daemon stamps on the entry from the
  * writer's own credentials, which "-v uid" prints: only entries written by the system's
@@ -49,6 +52,8 @@ public class HomeKeyWatcher extends Service {
     static final int MSG_REGISTER = 1;
     /** arg1 is the uid that started the HOME intent. */
     static final int MSG_HOME = 2;
+    /** The video decoder has crashed since the TV started. */
+    static final int MSG_DECODER = 3;
 
     private static final String TAG = "Homestead";
     private static final String PERM = "android.permission.READ_LOGS";
@@ -61,12 +66,18 @@ public class HomeKeyWatcher extends Service {
     private volatile boolean running;
     private volatile java.lang.Process proc;
     private Thread reader;
+    private volatile java.lang.Process crashProc;
+    private Thread crashReader;
+    private volatile boolean decoderCrashed;
     /** Set to false if this TV's logcat refuses "-v uid"; the lines are then read as before. */
     private boolean uidField = UID_FIELD;
 
     private final Messenger me = new Messenger(new Handler(Looper.getMainLooper()) {
         public void handleMessage(Message m) {
-            if (m.what == MSG_REGISTER) client = m.replyTo;
+            if (m.what != MSG_REGISTER) return;
+            client = m.replyTo;
+            // The crash may have been read before anyone was listening.
+            if (decoderCrashed) tell(MSG_DECODER, 0);
         }
     });
 
@@ -85,6 +96,11 @@ public class HomeKeyWatcher extends Service {
             public void run() { readLoop(); }
         }, "homestead-homekey");
         reader.start();
+        if (!UID_FIELD) return;
+        crashReader = new Thread(new Runnable() {
+            public void run() { crashLoop(); }
+        }, "homestead-crashlog");
+        crashReader.start();
     }
 
     @Override
@@ -98,6 +114,9 @@ public class HomeKeyWatcher extends Service {
         java.lang.Process p = proc;
         if (p != null) p.destroy();
         if (reader != null) reader.interrupt();
+        p = crashProc;
+        if (p != null) p.destroy();
+        if (crashReader != null) crashReader.interrupt();
         super.onDestroy();
     }
 
@@ -125,7 +144,7 @@ public class HomeKeyWatcher extends Service {
                 while (running && (line = r.readLine()) != null) {
                     lines++;
                     int uid = homeStartUid(line, started, uidField);
-                    if (uid >= 0) send(uid);
+                    if (uid >= 0) tell(MSG_HOME, uid);
                 }
             } catch (Throwable t) {
                 if (running) Log.w(TAG, "Home watch failed: " + t);
@@ -147,6 +166,57 @@ public class HomeKeyWatcher extends Service {
             try { Thread.sleep(backoff); } catch (InterruptedException e) { return; }
             backoff = Math.min(backoff * 2, 60000L);
         }
+    }
+
+    /**
+     * Reads the crash buffer until it shows a decoder crash; there is nothing more to learn
+     * after that. The buffer is in memory, so it holds only what happened since the TV
+     * started, and it is read from its beginning: a crash is found again after this process
+     * has been restarted, and is gone once the TV has.
+     */
+    private void crashLoop() {
+        int quick = 0;
+        while (running) {
+            long started = android.os.SystemClock.uptimeMillis();
+            try {
+                crashProc = new ProcessBuilder("logcat", "-b", "crash", "-v", "epoch", "-v", "uid",
+                        "DEBUG:F", "*:S").redirectErrorStream(true).start();
+                BufferedReader r = new BufferedReader(
+                        new InputStreamReader(crashProc.getInputStream()));
+                String line;
+                while (running && (line = r.readLine()) != null) {
+                    if (!decoderCrash(line)) continue;
+                    Log.w(TAG, "the video decoder has crashed: " + line.trim());
+                    decoderCrashed = true;
+                    tell(MSG_DECODER, 0);
+                    return;
+                }
+            } catch (Throwable t) {
+                if (running) Log.w(TAG, "crash watch failed: " + t);
+            } finally {
+                java.lang.Process p = crashProc;
+                if (p != null) p.destroy();
+                crashProc = null;
+            }
+            // A logcat that keeps quitting at once does not know these arguments: leave it.
+            quick = android.os.SystemClock.uptimeMillis() - started < 3000L ? quick + 1 : 0;
+            if (!running || quick == 3) return;
+            try { Thread.sleep(30000L); } catch (InterruptedException e) { return; }
+        }
+    }
+
+    /**
+     * True for the crash of vpud, the MediaTek program that all video goes through on most
+     * Fire TV devices. Android starts it again, but the driver keeps waiting for the job the
+     * crash cut short, so from then on every app shows a frozen or black picture.
+     *
+     * The crash report is written under the crashed program's own uid: "1013", which logcat
+     * may print as "media". Apps have uids from 10000 ("10215", or "u0_a7" where that is short
+     * enough), so one of them writing the same text does not count.
+     */
+    static boolean decoderCrash(String line) {
+        if (line.indexOf(">>> /vendor/bin/vpud <<<") < 0) return false;
+        return writerUid(line).matches("\\d{1,4}|[a-z]+");
     }
 
     /**
@@ -179,16 +249,21 @@ public class HomeKeyWatcher extends Service {
      * accepted too in case a build names it.
      */
     static boolean writtenBySystem(String line) {
+        String uid = writerUid(line);
+        return uid.equals(SYSTEM_UID) || uid.equals("system");
+    }
+
+    /** The uid stamp as logcat printed it; empty if the line is too short to have one. */
+    private static String writerUid(String line) {
         String t = line.trim();
         int a = t.indexOf(' ');
-        if (a < 0) return false;
+        if (a < 0) return "";
         int b = a;
         while (b < t.length() && t.charAt(b) == ' ') b++;
         int e = t.indexOf(' ', b);
-        if (e < 0) return false;
+        if (e < 0) return "";
         String uid = t.substring(b, e);
-        if (uid.endsWith(":")) uid = uid.substring(0, uid.length() - 1);
-        return uid.equals(SYSTEM_UID) || uid.equals("system");
+        return uid.endsWith(":") ? uid.substring(0, uid.length() - 1) : uid;
     }
 
     /**
@@ -212,11 +287,11 @@ public class HomeKeyWatcher extends Service {
         return at;
     }
 
-    private void send(int uid) {
+    private void tell(int what, int arg) {
         Messenger c = client;
         if (c == null) return;
         try {
-            c.send(Message.obtain(null, MSG_HOME, uid, 0));
+            c.send(Message.obtain(null, what, arg, 0));
         } catch (RemoteException e) {
             client = null;
         }

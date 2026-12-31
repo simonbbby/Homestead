@@ -11,7 +11,7 @@ are.
 | Accessibility service | The only way to learn the Home button was pressed | `canRetrieveWindowContent="false"`, no key filtering, no package filter. It receives *which app came to the foreground* and nothing else. |
 | `INTERNET` | The on-device ADB client, update check, optional Bing wallpaper and optional weather | Four uses, all listed under *What goes over the network* below. Nothing is uploaded and there are no analytics. |
 | `WRITE_SECURE_SETTINGS` | Optional. TV Health applies animation-scale and ad-tracking settings | Declared but not held unless you grant it with `pm grant` (or the on-device tunnel grants it). Without it those pages are read-only and show the command instead. |
-| `READ_LOGS` | Optional. Lets Homestead cover Amazon's home screen before it appears, and makes Home work while Amazon's home screen is showing | Declared but not held unless you grant it with `pm grant` (setup does this over the tunnel). See *The system log* below. |
+| `READ_LOGS` | Optional. Lets Homestead cover Amazon's home screen before it appears, and makes Home work while Amazon's home screen is showing. Also lets it notice that the TV's video decoder has crashed | Declared but not held unless you grant it with `pm grant` (setup does this over the tunnel). See *The system log* below. |
 | `SYSTEM_ALERT_WINDOW` | Fallback only | The overlay normally uses `TYPE_ACCESSIBILITY_OVERLAY`, which needs no permission. Declared for devices that refuse that window type. |
 | `PACKAGE_USAGE_STATS` | Optional, unused in practice | Ordering is tracked internally; this is only read if the appop happens to be granted, to pick up launches predating install. |
 | `RECEIVE_BOOT_COMPLETED` | Open the launcher at boot | |
@@ -82,7 +82,14 @@ system itself or by the app in front (some Amazon apps, such as Luna, pass Home 
 way), and does not keep, store or send any of it. Any app can write a line that looks like
 one of these, so the text alone is not trusted: the system stamps every log entry with the
 identity of the process that wrote it, and only entries written by the system's own process
-count. Nothing is read when the permission is not granted. To take it away:
+count.
+
+It also asks for the crash reports in the `crash` buffer, and looks for one only: that of
+`vpud`, the video decoder of most Fire TV devices, after which nothing plays until the TV is
+restarted. The home screen then offers to restart it. Reports written by apps do not count,
+and nothing of any report is kept.
+
+Nothing is read when the permission is not granted. To take it away:
 
     adb shell pm revoke com.homestead.launcher android.permission.READ_LOGS
 

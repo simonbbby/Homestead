@@ -40,6 +40,8 @@ public final class FireTvSettingsPanel {
 
     static final String SETTINGS_PKG = "com.amazon.tv.settings.v2";
     private static final String A = "com.amazon.device.settings.action.";
+    /** My Fire TV, the page that also has Restart. */
+    static final String DEVICE = A + "DEVICE";
     private static final String PERMISSION = "com.amazon.tv.permission.LAUNCHER_SETTINGS";
 
     static final int ID = 0, TITLE = 1, ACTION = 2, HELP = 3;
@@ -70,7 +72,7 @@ public final class FireTvSettingsPanel {
                     "Time zone, privacy, advertising, featured content." },
             { "data", "Data monitoring", A + "DATA_MONITOR", "Data used by apps and video." },
             { "account", "Amazon account", A + "MY_ACCOUNT", "The account this TV is signed in to." },
-            { "device", "My Fire TV", A + "DEVICE",
+            { "device", "My Fire TV", DEVICE,
                     "About this TV, software updates, Developer options and ADB debugging." },
             // Not in the Settings app: these two are screens of their own apps, by component.
             { "equipment", "Equipment control",

@@ -11,6 +11,10 @@
   <string name="home_restore_hint_many">%1$s 已被重新開啟。按 OK 再次將其關閉</string>
   <string name="home_restore_failed">無法連線至電視。請開啟設定以進行連線</string>
   <string name="home_restore_refused">Fire OS 保持開啟 %1$s</string>
+  <string name="home_restart">影片已無法播放</string>
+  <string name="home_restart_hint">影片解碼器已當機，所有應用程式都無法播放。按 OK 重新啟動 Fire TV，約需一分鐘</string>
+  <string name="home_restarting">正在重新啟動…</string>
+  <string name="home_restart_by_hand">無法從這裡重新啟動。請在此頁面選擇「重新啟動」</string>
   <string name="home_connecting">正在連線至電視…</string>
   <string name="home_sec_settings">Fire TV 設定</string>
   <!-- Fire TV settings shortcuts: the name on a tile, and the shorter one on a top-bar pill. -->

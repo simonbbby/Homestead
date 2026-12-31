@@ -11,6 +11,10 @@
   <string name="home_restore_hint_many">%1$s wurden wieder eingeschaltet. OK drücken, um sie erneut auszuschalten</string>
   <string name="home_restore_failed">TV nicht erreichbar. Einrichtung öffnen, um eine Verbindung herzustellen</string>
   <string name="home_restore_refused">Fire OS hat %1$s eingeschaltet gelassen</string>
+  <string name="home_restart">Video funktioniert nicht mehr</string>
+  <string name="home_restart_hint">Der Videodecoder ist abgestürzt, keine App spielt mehr etwas ab. OK drücken, um Fire TV neu zu starten, etwa eine Minute</string>
+  <string name="home_restarting">Neustart…</string>
+  <string name="home_restart_by_hand">Neustart von hier nicht möglich. Auf dieser Seite „Neu starten“ wählen</string>
   <string name="home_connecting">Verbindung zum TV…</string>
   <string name="home_sec_settings">Fire-TV-Einstellungen</string>
   <!-- Verknüpfungen zu den Fire-TV-Einstellungen: der Name auf einer Kachel und der kürzere auf einer Pille der oberen Leiste. -->
